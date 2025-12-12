@@ -1,7 +1,7 @@
 import { Layout } from "@/components/layout/Layout";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Brain, ChevronDown, Sparkles, AlertTriangle, Shield, TrendingUp, Loader2 } from "lucide-react";
+import { Brain, ChevronDown, Sparkles, AlertTriangle, Shield, TrendingUp, Loader2, Network, Clock, Wifi, Info } from "lucide-react";
 import { useDevices } from "@/lib/hooks";
 import { aiAPI } from "@/lib/api";
 
@@ -13,11 +13,49 @@ interface Device {
   riskScore: number;
 }
 
+interface PortAnalysis {
+  port: number;
+  service: string;
+  status: string;
+  risk: string;
+  threat: string | null;
+}
+
+interface ThreatIntel {
+  type: string;
+  port: number;
+  service: string;
+  severity: string;
+  description: string;
+  recommendation: string;
+}
+
+interface Recommendation {
+  priority: string;
+  action: string;
+  details: string;
+  howTo?: string;
+}
+
+interface RealTimeFindings {
+  scannedAt: string;
+  openPortsDiscovered: number;
+  cvesMatched: number;
+  livePortList: number[];
+}
+
 interface AIAnalysis {
   summary: string;
-  riskAssessment: string;
+  riskAssessment: {
+    score: number;
+    level: string;
+    factors: string[];
+  };
   threats: string[];
-  recommendations: string[];
+  recommendations: Recommendation[];
+  portAnalysis: PortAnalysis[];
+  threatIntelligence: ThreatIntel[];
+  realTimeFindings: RealTimeFindings | null;
   prediction: string;
 }
 
@@ -51,29 +89,61 @@ const AIReport = () => {
       const { data } = await aiAPI.analyze(device.id);
 
       // Transform API response to AIAnalysis interface
-      // Backend returns: { analysis: { summary, riskAssessment: { factors... }, recommendations: [], ... } }
       const apiAnalysis = data.analysis;
+
+      // Build prediction based on real-time findings
+      let prediction = "Based on current analysis:";
+      if (apiAnalysis.realTimeFindings?.openPortsDiscovered > 5) {
+        prediction += ` High attack surface with ${apiAnalysis.realTimeFindings.openPortsDiscovered} open ports detected.`;
+      }
+      if (apiAnalysis.vulnerabilities?.critical > 0) {
+        prediction += ` Critical vulnerabilities present - likelihood of exploitation is HIGH.`;
+      } else if (apiAnalysis.vulnerabilities?.high > 0) {
+        prediction += ` High-severity vulnerabilities detected - elevated risk of compromise.`;
+      } else {
+        prediction += ` Device shows acceptable security posture. Continue monitoring.`;
+      }
 
       setAnalysis({
         summary: apiAnalysis.summary,
-        riskAssessment: apiAnalysis.riskAssessment.factors ? apiAnalysis.riskAssessment.factors.join('. ') : "Risk assessment completed.",
-        threats: apiAnalysis.vulnerabilities?.details?.map((v: any) => `${v.severity.toUpperCase()}: ${v.title}`) || [],
-        recommendations: apiAnalysis.recommendations?.map((r: any) => r.action) || [],
-        prediction: "AI prediction based on current threat vectors." // Backend doesn't seem to return prediction yet
+        riskAssessment: {
+          score: apiAnalysis.riskAssessment?.score || 0,
+          level: apiAnalysis.riskAssessment?.level || 'unknown',
+          factors: apiAnalysis.riskAssessment?.factors || []
+        },
+        threats: apiAnalysis.vulnerabilities?.details?.map((v: any) =>
+          `${v.severity?.toUpperCase() || 'UNKNOWN'}: ${v.title || v.cveId || 'Unknown vulnerability'}`
+        ) || [],
+        recommendations: apiAnalysis.recommendations || [],
+        portAnalysis: apiAnalysis.portAnalysis || [],
+        threatIntelligence: apiAnalysis.threatIntelligence || [],
+        realTimeFindings: apiAnalysis.realTimeFindings || null,
+        prediction
       });
+
+      // Update device risk score in local state
+      setSelectedDevice({
+        ...device,
+        riskScore: apiAnalysis.riskAssessment?.score || device.riskScore
+      });
+
     } catch (error) {
       console.error("Analysis failed:", error);
       setAnalysis({
         summary: "Failed to generate analysis.",
-        riskAssessment: "Error connecting to AI service.",
+        riskAssessment: { score: 0, level: 'unknown', factors: ['Error connecting to analysis service'] },
         threats: [],
-        recommendations: ["Retry analysis"],
-        prediction: "N/A"
+        recommendations: [{ priority: 'high', action: 'Retry analysis', details: 'The analysis service is temporarily unavailable.' }],
+        portAnalysis: [],
+        threatIntelligence: [],
+        realTimeFindings: null,
+        prediction: "Unable to generate prediction due to analysis failure."
       });
     } finally {
       setIsAnalyzing(false);
     }
   };
+
 
   return (
     <Layout>
@@ -94,7 +164,7 @@ const AIReport = () => {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Device Selector */}
         <div className="lg:col-span-1 space-y-6">
-          <div className="glass-panel p-6 animate-fade-in" style={{ animationDelay: "100ms" }}>
+          <div className="glass-panel p-6 animate-fade-in relative z-20" style={{ animationDelay: "100ms" }}>
             <div className="flex items-center gap-3 mb-4">
               <Brain className="w-6 h-6 text-accent" />
               <h2 className="text-lg font-display font-semibold text-foreground">
@@ -119,7 +189,7 @@ const AIReport = () => {
               </button>
 
               {dropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-2 glass-panel border border-border rounded-lg overflow-hidden z-10 animate-fade-in">
+                <div className="absolute top-full left-0 right-0 mt-2 glass-panel border border-border rounded-lg overflow-hidden z-50 animate-fade-in max-h-80 overflow-y-auto shadow-xl">
                   {devices.map((device) => (
                     <button
                       key={device.id}
@@ -147,9 +217,9 @@ const AIReport = () => {
             </div>
           </div>
 
-          {/* Quick Stats */}
-          {selectedDevice && (
-            <div className="glass-panel p-6 animate-fade-in" style={{ animationDelay: "200ms" }}>
+          {/* Quick Stats - Hidden when dropdown is open */}
+          {selectedDevice && !dropdownOpen && (
+            <div className="glass-panel p-6 animate-fade-in relative z-10" style={{ animationDelay: "200ms" }}>
               <h3 className="text-sm font-display uppercase tracking-wider text-muted-foreground mb-4">
                 Device Overview
               </h3>
@@ -209,16 +279,47 @@ const AIReport = () => {
 
           {analysis && !isAnalyzing && (
             <div className="space-y-6 animate-fade-in">
-              {/* Summary */}
+              {/* Real-Time Scan Badge */}
+              {analysis.realTimeFindings && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/30 px-3 py-2 rounded-lg">
+                  <Clock className="w-4 h-4 text-accent" />
+                  <span>Live scan completed at {new Date(analysis.realTimeFindings.scannedAt).toLocaleTimeString()}</span>
+                  <span className="text-accent font-mono">• {analysis.realTimeFindings.openPortsDiscovered} ports • {analysis.realTimeFindings.cvesMatched} CVEs matched</span>
+                </div>
+              )}
+
+              {/* Summary with Risk Level Badge */}
               <div className="glass-panel-glow p-6">
                 <div className="flex items-start gap-4">
-                  <div className="p-3 rounded-lg bg-accent/20 text-accent">
+                  <div className={cn(
+                    "p-3 rounded-lg",
+                    analysis.riskAssessment.level === 'critical' && "bg-destructive/20 text-destructive",
+                    analysis.riskAssessment.level === 'high' && "bg-orange-500/20 text-orange-500",
+                    analysis.riskAssessment.level === 'medium' && "bg-warning/20 text-warning",
+                    (analysis.riskAssessment.level === 'low' || analysis.riskAssessment.level === 'safe') && "bg-success/20 text-success",
+                    analysis.riskAssessment.level === 'unknown' && "bg-accent/20 text-accent"
+                  )}>
                     <Sparkles className="w-6 h-6" />
                   </div>
-                  <div>
-                    <h3 className="text-lg font-display font-semibold text-foreground mb-2">
-                      AI Summary
-                    </h3>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <h3 className="text-lg font-display font-semibold text-foreground">
+                        AI Summary
+                      </h3>
+                      <span className={cn(
+                        "px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-full border font-bold",
+                        analysis.riskAssessment.level === 'critical' && "bg-destructive/20 text-destructive border-destructive/30",
+                        analysis.riskAssessment.level === 'high' && "bg-orange-500/20 text-orange-500 border-orange-500/30",
+                        analysis.riskAssessment.level === 'medium' && "bg-warning/20 text-warning border-warning/30",
+                        (analysis.riskAssessment.level === 'low' || analysis.riskAssessment.level === 'safe') && "bg-success/20 text-success border-success/30",
+                        analysis.riskAssessment.level === 'unknown' && "bg-muted/20 text-muted-foreground border-muted-foreground/30"
+                      )}>
+                        {analysis.riskAssessment.level} risk
+                      </span>
+                      <span className="text-xs font-mono text-muted-foreground">
+                        Score: {analysis.riskAssessment.score}/100
+                      </span>
+                    </div>
                     <p className="text-foreground leading-relaxed">
                       {analysis.summary}
                     </p>
@@ -226,53 +327,128 @@ const AIReport = () => {
                 </div>
               </div>
 
-              {/* Risk Assessment */}
-              <div className="glass-panel p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <Shield className="w-5 h-5 text-secondary" />
-                  <h3 className="text-lg font-display font-semibold text-foreground">
-                    Risk Assessment
-                  </h3>
+              {/* Risk Factors */}
+              {analysis.riskAssessment.factors.length > 0 && (
+                <div className="glass-panel p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <Shield className="w-5 h-5 text-secondary" />
+                    <h3 className="text-lg font-display font-semibold text-foreground">
+                      Risk Factors
+                    </h3>
+                  </div>
+                  <ul className="space-y-2">
+                    {analysis.riskAssessment.factors.map((factor, index) => (
+                      <li key={index} className="flex items-start gap-2 text-muted-foreground text-sm">
+                        <AlertTriangle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
+                        {factor}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="text-muted-foreground leading-relaxed">
-                  {analysis.riskAssessment}
-                </p>
-              </div>
+              )}
+
+              {/* Port Analysis */}
+              {analysis.portAnalysis.length > 0 && (
+                <div className="glass-panel p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <Network className="w-5 h-5 text-accent" />
+                    <h3 className="text-lg font-display font-semibold text-foreground">
+                      Open Ports ({analysis.portAnalysis.length})
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {analysis.portAnalysis.map((port, index) => (
+                      <div key={index} className={cn(
+                        "px-3 py-2 rounded-lg border text-sm",
+                        port.risk === 'critical' && "bg-destructive/10 border-destructive/30",
+                        port.risk === 'high' && "bg-orange-500/10 border-orange-500/30",
+                        port.risk === 'medium' && "bg-warning/10 border-warning/30",
+                        port.risk === 'low' && "bg-muted/30 border-border"
+                      )}>
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-foreground">{port.port}</span>
+                          <span className={cn(
+                            "text-[10px] uppercase px-1.5 py-0.5 rounded",
+                            port.risk === 'critical' && "bg-destructive/20 text-destructive",
+                            port.risk === 'high' && "bg-orange-500/20 text-orange-500",
+                            port.risk === 'medium' && "bg-warning/20 text-warning",
+                            port.risk === 'low' && "bg-muted/50 text-muted-foreground"
+                          )}>
+                            {port.risk}
+                          </span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">{port.service}</div>
+                        {port.threat && (
+                          <div className="text-[11px] text-warning/80 mt-1 flex items-start gap-1">
+                            <Info className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                            {port.threat.substring(0, 60)}...
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Threats */}
-              <div className="glass-panel p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <AlertTriangle className="w-5 h-5 text-destructive" />
-                  <h3 className="text-lg font-display font-semibold text-foreground">
-                    Identified Threats
-                  </h3>
+              {analysis.threats.length > 0 && (
+                <div className="glass-panel p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <AlertTriangle className="w-5 h-5 text-destructive" />
+                    <h3 className="text-lg font-display font-semibold text-foreground">
+                      Identified Vulnerabilities ({analysis.threats.length})
+                    </h3>
+                  </div>
+                  <ul className="space-y-2">
+                    {analysis.threats.map((threat, index) => (
+                      <li key={index} className="flex items-start gap-2 text-muted-foreground">
+                        <span className="text-destructive mt-1">•</span>
+                        {threat}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="space-y-2">
-                  {analysis.threats.map((threat, index) => (
-                    <li key={index} className="flex items-start gap-2 text-muted-foreground">
-                      <span className="text-destructive mt-1">•</span>
-                      {threat}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              )}
 
-              {/* Recommendations */}
+              {/* Recommendations with How-To */}
               <div className="glass-panel p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <TrendingUp className="w-5 h-5 text-success" />
                   <h3 className="text-lg font-display font-semibold text-foreground">
-                    Recommendations
+                    Security Recommendations
                   </h3>
                 </div>
-                <ol className="space-y-2">
+                <div className="space-y-4">
                   {analysis.recommendations.map((rec, index) => (
-                    <li key={index} className="flex items-start gap-3 text-muted-foreground">
-                      <span className="text-success font-mono text-sm">{index + 1}.</span>
-                      {rec}
-                    </li>
+                    <div key={index} className={cn(
+                      "p-4 rounded-lg border-l-4",
+                      rec.priority === 'critical' && "bg-destructive/5 border-destructive",
+                      rec.priority === 'high' && "bg-orange-500/5 border-orange-500",
+                      rec.priority === 'medium' && "bg-warning/5 border-warning",
+                      rec.priority === 'low' && "bg-muted/30 border-muted-foreground"
+                    )}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className={cn(
+                          "text-[10px] uppercase px-1.5 py-0.5 rounded font-bold",
+                          rec.priority === 'critical' && "bg-destructive/20 text-destructive",
+                          rec.priority === 'high' && "bg-orange-500/20 text-orange-500",
+                          rec.priority === 'medium' && "bg-warning/20 text-warning",
+                          rec.priority === 'low' && "bg-muted/50 text-muted-foreground"
+                        )}>
+                          {rec.priority}
+                        </span>
+                        <span className="text-foreground font-medium">{rec.action}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-2">{rec.details}</p>
+                      {rec.howTo && (
+                        <div className="text-xs text-accent/80 bg-accent/5 px-3 py-2 rounded flex items-start gap-2">
+                          <Wifi className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                          <span><strong>How to:</strong> {rec.howTo}</span>
+                        </div>
+                      )}
+                    </div>
                   ))}
-                </ol>
+                </div>
               </div>
 
               {/* Prediction */}

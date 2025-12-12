@@ -3,7 +3,7 @@ import { Layout } from "@/components/layout/Layout";
 import { SecurityGauge } from "@/components/ui/SecurityGauge";
 import { StatCard } from "@/components/ui/StatCard";
 import { FeatureCard } from "@/components/ui/FeatureCard";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDeviceStore, useAlertStore, useQuarantineStore } from "@/lib/store";
 import {
   Network,
@@ -18,20 +18,82 @@ import {
   Activity,
 } from "lucide-react";
 
+interface Stats {
+  securityScore: number;
+  criticalAlerts: number;
+  totalThreats: number;
+  totalVulnerabilities: number;
+}
+
 const Index = () => {
   const { devices, fetchDevices } = useDeviceStore();
   const { alerts, fetchAlerts } = useAlertStore();
   const { fetchQuarantinedDevices } = useQuarantineStore();
 
+  const [networkTraffic, setNetworkTraffic] = useState<string>("0 GB");
+  const [stats, setStats] = useState<Stats>({
+    securityScore: 100,
+    criticalAlerts: 0,
+    totalThreats: 0,
+    totalVulnerabilities: 0
+  });
+
   useEffect(() => {
     fetchDevices();
     fetchAlerts();
     fetchQuarantinedDevices();
+
+    // Poll for real-time data (Traffic, Alerts, Stats)
+    const pollRealtimeData = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const headers = { Authorization: `Bearer ${token}` };
+
+        // 1. Fetch Traffic
+        const trafficRes = await fetch('http://localhost:3001/api/network/bandwidth', { headers });
+        const trafficData = await trafficRes.json();
+        if (trafficData && trafficData.summary) {
+          const totalMB = parseFloat(trafficData.summary.totalDownload) + parseFloat(trafficData.summary.totalUpload);
+          if (totalMB > 1000000) {
+            setNetworkTraffic(`${(totalMB / 1000000).toFixed(2)} TB`);
+          } else if (totalMB > 1000) {
+            setNetworkTraffic(`${(totalMB / 1000).toFixed(2)} GB`);
+          } else {
+            setNetworkTraffic(`${totalMB.toFixed(0)} MB`);
+          }
+        }
+
+        // 2. Fetch Device Stats (includes security score)
+        const statsRes = await fetch('http://localhost:3001/api/devices/stats/summary', { headers });
+        if (statsRes.ok) {
+          const statsData = await statsRes.json();
+          setStats({
+            securityScore: statsData.securityScore ?? 100,
+            criticalAlerts: statsData.criticalAlerts ?? 0,
+            totalThreats: statsData.totalThreats ?? 0,
+            totalVulnerabilities: statsData.totalVulnerabilities ?? 0
+          });
+        }
+
+        // 3. Fetch Alerts (for real-time updates)
+        fetchAlerts();
+
+      } catch (e) {
+        console.error("Failed to fetch real-time data", e);
+      }
+    };
+
+    pollRealtimeData();
+    const interval = setInterval(pollRealtimeData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   const activeDevices = devices.filter((d: any) => d.status === "online").length;
-  const criticalAlerts = alerts.filter((a: any) => a.severity === "critical" && !a.acknowledged).length;
-  const recentThreats = alerts.filter((a: any) => a.type === "threat" || a.type === "intrusion").length;
+  // Use stats from API, fallback to alert count from store
+  const criticalAlerts = stats.criticalAlerts || alerts.filter((a: any) => a.severity === "critical" && !a.acknowledged).length;
+  // Use total threats from API, includes vulnerabilities
+  const recentThreats = stats.totalThreats + stats.totalVulnerabilities;
+
 
   return (
     <Layout>
@@ -57,7 +119,7 @@ const Index = () => {
             </div>
 
             <div className="flex-shrink-0">
-              <SecurityGauge score={87} size={220} />
+              <SecurityGauge score={stats.securityScore} size={220} />
             </div>
           </div>
         </div>
@@ -80,11 +142,11 @@ const Index = () => {
           <div className="animate-fade-in" style={{ animationDelay: "200ms" }}>
             <StatCard
               title="Network Traffic"
-              value="-- TB"
-              subtitle="Monitoring..."
+              value={networkTraffic}
+              subtitle="Total Traffic"
               icon={Activity}
-              trend="neutral"
-              trendValue="Stable"
+              trend="up"
+              trendValue="Live"
             />
           </div>
           <div className="animate-fade-in" style={{ animationDelay: "300ms" }}>

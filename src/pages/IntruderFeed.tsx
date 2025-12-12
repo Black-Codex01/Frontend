@@ -1,7 +1,7 @@
 import { Layout } from "@/components/layout/Layout";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, AlertCircle, Info, Shield, Clock, MapPin, Monitor } from "lucide-react";
+import { AlertTriangle, AlertCircle, Info, Shield, Clock, MapPin, Monitor, Mail, Save, X, CheckCircle, Bell } from "lucide-react";
 import { useAlerts } from "@/lib/hooks";
 
 interface Alert {
@@ -21,6 +21,83 @@ const IntruderFeed = () => {
   const { alerts } = useAlerts();
   const [severityFilter, setSeverityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  // Email settings state
+  const [alertEmail, setAlertEmail] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [emailSaving, setEmailSaving] = useState(false);
+  const [emailMessage, setEmailMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [showEmailSettings, setShowEmailSettings] = useState(false);
+
+  // Fetch saved email on load
+  useEffect(() => {
+    fetchEmailSettings();
+  }, []);
+
+  const fetchEmailSettings = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('http://localhost:3001/api/alerts/settings/email', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAlertEmail(data.email || '');
+        setEmailInput(data.email || '');
+      }
+    } catch (e) {
+      console.error('Failed to fetch email settings', e);
+    }
+  };
+
+  const saveEmailSettings = async () => {
+    if (!emailInput || !emailInput.includes('@')) {
+      setEmailMessage({ type: 'error', text: 'Please enter a valid email address' });
+      return;
+    }
+
+    setEmailSaving(true);
+    setEmailMessage(null);
+
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('http://localhost:3001/api/alerts/settings/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ email: emailInput })
+      });
+
+      if (res.ok) {
+        setAlertEmail(emailInput);
+        setEmailMessage({ type: 'success', text: 'Email saved! You will receive alerts for critical vulnerabilities.' });
+      } else {
+        const error = await res.json();
+        setEmailMessage({ type: 'error', text: error.error || 'Failed to save email' });
+      }
+    } catch (e) {
+      setEmailMessage({ type: 'error', text: 'Failed to connect to server' });
+    } finally {
+      setEmailSaving(false);
+    }
+  };
+
+  const clearEmailSettings = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      await fetch('http://localhost:3001/api/alerts/settings/email', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setAlertEmail('');
+      setEmailInput('');
+      setEmailMessage({ type: 'success', text: 'Email alerts disabled' });
+    } catch (e) {
+      setEmailMessage({ type: 'error', text: 'Failed to clear email' });
+    }
+  };
 
   const filteredAlerts = useMemo(() => {
     return alerts.filter((alert) => {
@@ -73,13 +150,100 @@ const IntruderFeed = () => {
   return (
     <Layout>
       <div className="mb-6 animate-fade-in">
-        <h1 className="text-3xl font-display font-bold text-foreground mb-2">
-          Intruder Alert Feed
-        </h1>
-        <p className="text-muted-foreground">
-          Real-time threat timeline with severity filtering and incident tracking
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-display font-bold text-foreground mb-2">
+              Intruder Alert Feed
+            </h1>
+            <p className="text-muted-foreground">
+              Real-time threat timeline with severity filtering and incident tracking
+            </p>
+          </div>
+          <button
+            onClick={() => setShowEmailSettings(!showEmailSettings)}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-lg transition-all",
+              alertEmail
+                ? "bg-success/20 text-success border border-success/30"
+                : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
+            )}
+          >
+            <Bell className="w-4 h-4" />
+            <span className="text-sm">
+              {alertEmail ? 'Alerts Enabled' : 'Enable Email Alerts'}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {/* Email Settings Panel */}
+      {showEmailSettings && (
+        <div className="glass-panel-glow p-6 mb-6 animate-fade-in border border-primary/30">
+          <div className="flex items-center gap-3 mb-4">
+            <Mail className="w-5 h-5 text-primary" />
+            <h3 className="text-lg font-display font-semibold text-foreground">
+              Email Alert Settings
+            </h3>
+          </div>
+
+          <p className="text-sm text-muted-foreground mb-4">
+            Get notified instantly when critical or high-severity vulnerabilities are detected on your network.
+          </p>
+
+          <div className="flex flex-wrap gap-3 items-center">
+            <input
+              type="email"
+              placeholder="Enter your email address"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              className="flex-1 min-w-[250px] px-4 py-3 bg-muted/50 border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+            />
+            <button
+              onClick={saveEmailSettings}
+              disabled={emailSaving}
+              className={cn(
+                "flex items-center gap-2 px-5 py-3 rounded-lg font-display uppercase tracking-wider text-sm transition-all",
+                emailSaving
+                  ? "bg-muted text-muted-foreground"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+              )}
+            >
+              <Save className="w-4 h-4" />
+              {emailSaving ? 'Saving...' : 'Save'}
+            </button>
+            {alertEmail && (
+              <button
+                onClick={clearEmailSettings}
+                className="flex items-center gap-2 px-4 py-3 rounded-lg bg-destructive/20 text-destructive hover:bg-destructive/30 transition-colors"
+              >
+                <X className="w-4 h-4" />
+                Disable
+              </button>
+            )}
+          </div>
+
+          {emailMessage && (
+            <div className={cn(
+              "mt-4 px-4 py-3 rounded-lg flex items-center gap-2 text-sm",
+              emailMessage.type === 'success'
+                ? "bg-success/20 text-success border border-success/30"
+                : "bg-destructive/20 text-destructive border border-destructive/30"
+            )}>
+              {emailMessage.type === 'success' ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+              {emailMessage.text}
+            </div>
+          )}
+
+          {alertEmail && (
+            <div className="mt-4 pt-4 border-t border-border">
+              <div className="flex items-center gap-2 text-sm text-success">
+                <CheckCircle className="w-4 h-4" />
+                <span>Email alerts active for: <strong className="font-mono">{alertEmail}</strong></span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Stats Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

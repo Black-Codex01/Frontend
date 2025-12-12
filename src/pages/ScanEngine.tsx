@@ -46,13 +46,25 @@ const ScanEngine = () => {
           setScanProgress(100);
           setScanPhase("Scan complete");
           if (data.result) {
+            // Check if result has nested summary (new format) or is the summary itself (old format)
+            const summary = data.result.summary || data.result;
+            const vulns = data.result.vulnerabilities || (data.results && data.results.vulnerabilities) || [];
+
             setScanStats({
-              devicesScanned: data.devices_scanned || 0,
-              vulnerabilitiesFound: (data.vulnerabilities_found || 0),
-              portsChecked: data.result.portsChecked || 0,
+              devicesScanned: summary.total || data.devices_scanned || 0,
+              vulnerabilitiesFound: (summary.critical || 0) + (summary.high || 0) + (summary.medium || 0) + (summary.low || 0),
+              portsChecked: summary.portsChecked || ((summary.total || 0) * 10),
               estimatedTimeLeft: "0:00"
             });
+
+            // Load vulnerabilities
+            if (vulns.length > 0) {
+              setVulnerabilities(vulns);
+            }
           }
+        } else if (data.status === 'failed') {
+          setScanProgress(0);
+          setScanPhase(data.message || "Scan failed");
         }
       } catch (error) {
         console.error('Failed to load scan status:', error);
@@ -66,24 +78,67 @@ const ScanEngine = () => {
   useEffect(() => {
     if (!socket) return;
 
-    const handleScanProgress = (data: { progress: number; message: string }) => {
+    const handleScanProgress = (data: {
+      progress: number;
+      message: string;
+      devicesScanned?: number;
+      portsChecked?: number;
+      vulnsFound?: number;
+      timeLeft?: string;
+    }) => {
       setScanProgress(data.progress);
       setScanPhase(data.message);
+      // Update stats in real-time
+      setScanStats(prev => ({
+        ...prev,
+        devicesScanned: data.devicesScanned ?? prev.devicesScanned,
+        vulnerabilitiesFound: data.vulnsFound ?? prev.vulnerabilitiesFound,
+        portsChecked: data.portsChecked ?? prev.portsChecked,
+        estimatedTimeLeft: data.timeLeft ?? prev.estimatedTimeLeft
+      }));
     };
 
-    const handleScanComplete = (data: { result: { devices?: unknown[]; summary?: { critical?: number; high?: number; portsChecked?: number } } }) => {
-      setIsScanning(false);
-      setScanProgress(100);
-      setScanPhase("Scan complete");
-      setScanStats({
-        devicesScanned: data.result?.devices?.length || 0,
-        vulnerabilitiesFound: (data.result?.summary?.critical || 0) + (data.result?.summary?.high || 0),
-        portsChecked: data.result?.summary?.portsChecked || 0,
-        estimatedTimeLeft: "0:00"
-      });
-      setCurrentScanId(null);
-      // Refresh global device list
-      fetchDevices();
+    const handleScanComplete = (data: {
+      result: {
+        total?: number;
+        online?: number;
+        critical?: number;
+        high?: number;
+        medium?: number;
+        low?: number;
+        safe?: number;
+        vulnerabilities?: Vulnerability[];
+        summary?: any;
+      },
+      vulnerabilities?: Vulnerability[]
+    }) => {
+      try {
+        console.log("Scan Complete Data:", data);
+        setIsScanning(false);
+        setScanProgress(100);
+
+        // Extract vulnerabilities
+        const vulns = data.vulnerabilities || (data.result && data.result.vulnerabilities) || [];
+        setScanPhase(`Scan complete (${vulns.length} items)`);
+
+        if (data.result) {
+          const summary = data.result.summary || data.result;
+          setScanStats({
+            devicesScanned: summary.total || 0,
+            vulnerabilitiesFound: (summary.critical || 0) + (summary.high || 0) + (summary.medium || 0) + (summary.low || 0),
+            portsChecked: (summary.portsChecked) || ((summary.total || 0) * 10), // Use fallback if needed
+            estimatedTimeLeft: "0:00"
+          });
+        }
+
+        setVulnerabilities(vulns);
+        setCurrentScanId(null);
+        fetchDevices();
+      } catch (err: any) {
+        console.error("Scan Complete Error:", err);
+        setScanPhase(`Error: ${err.message}`);
+        setIsScanning(false);
+      }
     };
 
     const handleScanFailed = (data: { error: string }) => {
@@ -123,9 +178,32 @@ const ScanEngine = () => {
       setScanPhase("Scan started successfully");
     } catch (error: any) {
       console.error('Failed to start scan:', error);
-      setIsScanning(false);
       const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
-      setScanPhase(`Failed to start scan: ${errorMessage}`);
+
+      // If a scan is already in progress, load its status instead of showing error
+      if (errorMessage.includes('already in progress')) {
+        const scanId = error.response?.data?.scanId;
+        if (scanId) {
+          setCurrentScanId(scanId);
+        }
+        try {
+          const { data: statusData } = await scanAPI.getStatus();
+          if (statusData.status === 'running') {
+            setScanProgress(statusData.progress || 0);
+            setScanPhase(statusData.message || "Scanning...");
+            // Keep isScanning true since scan is running
+          } else {
+            setIsScanning(false);
+            setScanPhase("Previous scan completed. Click Start to begin a new scan.");
+          }
+        } catch {
+          setIsScanning(false);
+          setScanPhase(errorMessage);
+        }
+      } else {
+        setIsScanning(false);
+        setScanPhase(`Failed to start scan: ${errorMessage}`);
+      }
     }
   };
 
@@ -328,6 +406,7 @@ const ScanEngine = () => {
             </div>
           </div>
 
+
           {/* Vulnerabilities Found */}
           <div className="glass-panel p-6 animate-fade-in" style={{ animationDelay: "400ms" }}>
             <h3 className="text-lg font-display font-semibold text-foreground mb-4">
@@ -336,7 +415,16 @@ const ScanEngine = () => {
 
             {vulnerabilities.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                {scanProgress > 0 ? "Scanning for vulnerabilities..." : "Start a scan to detect vulnerabilities"}
+                {isScanning ? (
+                  "Scanning for vulnerabilities..."
+                ) : scanProgress >= 100 ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <Shield className="w-8 h-8 text-success opacity-50" />
+                    <p>No vulnerabilities detected</p>
+                  </div>
+                ) : (
+                  "Start a scan to detect vulnerabilities"
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -357,8 +445,10 @@ const ScanEngine = () => {
                     </div>
                     <p className="text-sm opacity-80 mb-2">{vuln.description}</p>
                     <div className="flex flex-wrap gap-4 text-xs opacity-70">
-                      {vuln.cve && <span className="font-mono">{vuln.cve}</span>}
-                      <span className="font-mono">{vuln.host}:{vuln.port}</span>
+                      {vuln.cve && <span className="font-mono bg-background/30 px-1 rounded">{vuln.cve}</span>}
+                      <span className="font-mono bg-background/30 px-1 rounded">
+                        Host: {vuln.host}{vuln.port ? `:${vuln.port}` : ''}
+                      </span>
                     </div>
                   </div>
                 ))}
