@@ -1,10 +1,12 @@
+
 import { Layout } from "@/components/layout/Layout";
 import { SecurityGauge } from "@/components/ui/SecurityGauge";
 import { StatCard } from "@/components/ui/StatCard";
 import { FeatureCard } from "@/components/ui/FeatureCard";
+import { useEffect } from "react";
+import { useDeviceStore, useAlertStore, useQuarantineStore } from "@/lib/store";
 import {
   Network,
-  Server,
   AlertTriangle,
   Scan,
   Brain,
@@ -17,13 +19,27 @@ import {
 } from "lucide-react";
 
 const Index = () => {
+  const { devices, fetchDevices } = useDeviceStore();
+  const { alerts, fetchAlerts } = useAlertStore();
+  const { fetchQuarantinedDevices } = useQuarantineStore();
+
+  useEffect(() => {
+    fetchDevices();
+    fetchAlerts();
+    fetchQuarantinedDevices();
+  }, []);
+
+  const activeDevices = devices.filter((d: any) => d.status === "online").length;
+  const criticalAlerts = alerts.filter((a: any) => a.severity === "critical" && !a.acknowledged).length;
+  const recentThreats = alerts.filter((a: any) => a.type === "threat" || a.type === "intrusion").length;
+
   return (
     <Layout>
       {/* Hero Section */}
       <section className="mb-12 animate-fade-in">
         <div className="glass-panel-glow p-8 relative overflow-hidden">
           <div className="scan-line" />
-          
+
           <div className="flex flex-col lg:flex-row items-center gap-8">
             <div className="flex-1 text-center lg:text-left">
               <p className="text-xs uppercase tracking-[0.3em] text-primary mb-2">
@@ -53,44 +69,44 @@ const Index = () => {
           <div className="animate-fade-in" style={{ animationDelay: "100ms" }}>
             <StatCard
               title="Active Devices"
-              value={142}
-              subtitle="23 new this week"
-              icon={Server}
-              trend="up"
-              trendValue="+12%"
+              value={activeDevices}
+              subtitle="Online now"
+              icon={Wifi}
+              trend="neutral"
+              trendValue="Live"
               variant="success"
             />
           </div>
           <div className="animate-fade-in" style={{ animationDelay: "200ms" }}>
             <StatCard
               title="Network Traffic"
-              value="2.4 TB"
-              subtitle="Daily average"
-              icon={Wifi}
+              value="-- TB"
+              subtitle="Monitoring..."
+              icon={Activity}
               trend="neutral"
               trendValue="Stable"
             />
           </div>
           <div className="animate-fade-in" style={{ animationDelay: "300ms" }}>
             <StatCard
-              title="Threats Blocked"
-              value={1247}
-              subtitle="Last 24 hours"
+              title="Threats Detected"
+              value={recentThreats}
+              subtitle="All time"
               icon={Shield}
-              trend="up"
-              trendValue="+8%"
-              variant="warning"
+              trend="neutral"
+              trendValue="Log"
+              variant={recentThreats > 0 ? "warning" : "success"}
             />
           </div>
           <div className="animate-fade-in" style={{ animationDelay: "400ms" }}>
             <StatCard
               title="Critical Alerts"
-              value={3}
+              value={criticalAlerts}
               subtitle="Requires attention"
               icon={AlertTriangle}
-              trend="down"
-              trendValue="-2"
-              variant="danger"
+              trend={criticalAlerts > 0 ? "up" : "neutral"}
+              trendValue={criticalAlerts > 0 ? "Action Req" : "Safe"}
+              variant={criticalAlerts > 0 ? "danger" : "success"}
             />
           </div>
         </div>
@@ -136,7 +152,7 @@ const Index = () => {
               icon={AlertTriangle}
               href="/intruder-feed"
               variant="danger"
-              badge="3 Active"
+              badge={`${criticalAlerts} Critical`}
             />
           </div>
           <div className="animate-fade-in" style={{ animationDelay: "250ms" }}>

@@ -1,0 +1,147 @@
+import axios, { AxiosInstance } from 'axios';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+
+const api: AxiosInstance = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Interceptor for adding JWT token
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Device API endpoints
+export const deviceAPI = {
+  getAll: () => api.get('/devices'),
+  getById: (id: string) => api.get(`/devices/${id}`),
+  create: (data: Record<string, unknown>) => api.post('/devices', data),
+  update: (id: string, data: Record<string, unknown>) => api.put(`/devices/${id}`, data),
+  delete: (id: string) => api.delete(`/devices/${id}`),
+  getStats: () => api.get('/devices/stats/summary'),
+  refresh: () => api.post('/devices/refresh'),
+  checkCredentials: (ip: string, authorized: boolean) =>
+    api.post(`/devices/${ip}/check-credentials`, { authorized }),
+  configAudit: (ip: string) => api.get(`/devices/${ip}/config-audit`),
+  getVulnerabilities: (ip: string) => api.get(`/devices/${ip}/vulns`),
+  quarantine: (ip: string, reason: string) =>
+    api.post(`/devices/${ip}/quarantine`, { reason }),
+  unquarantine: (ip: string) => api.post(`/devices/${ip}/unquarantine`),
+};
+
+// Alert API endpoints
+export const alertAPI = {
+  getAll: () => api.get('/alerts'),
+  acknowledge: (id: string) => api.post(`/alerts/${id}/acknowledge`),
+};
+
+// Vulnerability API endpoints
+export const vulnerabilityAPI = {
+  getAll: () => api.get('/vulnerabilities'),
+  queryCVE: (vendor: string, product: string) =>
+    api.get(`/cve/${vendor}/${product}`),
+};
+
+// Report API endpoints
+export const reportAPI = {
+  getReports: () => api.get('/reports'),
+};
+
+// Scan API endpoints
+export const scanAPI = {
+  startScan: (data: { subnet?: string; type?: string }) => api.post('/scan/start', data),
+  getStatus: () => api.get('/scan/status'),
+  stopScan: () => api.post('/scan/stop'),
+  getHistory: (params?: { limit?: number; offset?: number }) => api.get('/scan/history', { params }),
+  getScan: (id: string) => api.get(`/scan/${id}`),
+  getDevices: () => api.get('/scan/devices'),
+  getNetworkInfo: () => api.get('/scan/network-info'),
+  pingHost: (ip: string) => api.post(`/scan/ping/${ip}`),
+  getArpTable: () => api.get('/scan/arp'),
+};
+
+// AI API endpoints
+export const aiAPI = {
+  analyze: (deviceId: string, analysisType: string = 'full') =>
+    api.post('/ai/analyze', { deviceId, analysisType }),
+  getReport: (deviceId: string) => api.get(`/ai/report/${deviceId}`),
+  chat: (message: string, context: Record<string, unknown> = {}) =>
+    api.post('/ai/chat', { message, context }),
+  getRecommendations: () => api.get('/ai/recommendations'),
+  analyzeNetwork: () => api.post('/ai/analyze-network'),
+};
+
+// Network API endpoints
+export const networkAPI = {
+  getTopology: () => api.get('/network/topology'),
+  getTraffic: (limit: number = 100) => api.get('/network/traffic', { params: { limit } }),
+  getPorts: () => api.get('/network/ports'),
+  getConnections: () => api.get('/network/connections'),
+  getSegments: () => api.get('/network/segments'),
+  getBandwidth: () => api.get('/network/bandwidth'),
+};
+
+// Threat API endpoints
+export const threatAPI = {
+  getAll: (params?: any) => api.get('/threats', { params }),
+  getById: (id: string) => api.get(`/threats/${id}`),
+  getStats: () => api.get('/threats/stats/summary'),
+  searchIOC: (data: { ip?: string; domain?: string; hash?: string; indicators?: string[] }) =>
+    api.post('/threats/search-ioc', data),
+  checkDevice: (data: { deviceId: string; deviceType?: string; ip?: string; openPorts?: number[] }) =>
+    api.post('/threats/check-device', data),
+};
+
+// Packet API endpoints
+export const packetAPI = {
+  getRecent: (limit: number = 100) => api.get('/packets/recent', { params: { limit } }),
+  startCapture: (data: any) => api.post('/packets/capture/start', data),
+  stopCapture: () => api.post('/packets/capture/stop'),
+  getStatus: () => api.get('/packets/capture/status'),
+  analyze: (packetId: string) => api.post(`/packets/analyze/${packetId}`),
+};
+
+// Settings API endpoints
+export const settingsAPI = {
+  getAll: () => api.get('/settings'),
+  update: (section: string, settings: any) => api.put(`/settings/${section}`, settings),
+  reset: (section: string) => api.post(`/settings/${section}/reset`),
+};
+
+// Audit API endpoints
+export const auditAPI = {
+  getLogs: (params?: any) => api.get('/audit', { params }),
+  getStats: () => api.get('/audit/stats'),
+  export: (format: 'csv' | 'json') => api.get(`/audit/export/${format}`),
+};
+
+// Credentials API endpoints
+export const credentialsAPI = {
+  checkDefault: (deviceId: string) => api.post('/credentials/check-default', { deviceId }),
+  test: (deviceId: string, type: string) => api.post('/credentials/test', { deviceId, type }),
+};
+
+// Security API endpoints
+export const securityAPI = {
+  getStatus: () => api.get('/security/status'),
+  updatePolicy: (policy: any) => api.put('/security/policy', policy),
+};
+
+// Quarantine API endpoints
+export const quarantineAPI = {
+  getAll: () => api.get('/quarantine'),
+  quarantineDevice: (deviceId: string, reason: string) =>
+    api.post(`/quarantine/${deviceId}`, { reason }),
+  releaseDevice: (deviceId: string) => api.delete(`/quarantine/${deviceId}`),
+  getLogs: () => api.get('/quarantine/logs'),
+  killSwitch: () => api.post('/quarantine/killswitch'),
+};
+
+export default api;

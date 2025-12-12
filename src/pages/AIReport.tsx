@@ -1,7 +1,9 @@
 import { Layout } from "@/components/layout/Layout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Brain, ChevronDown, Sparkles, AlertTriangle, Shield, TrendingUp, Loader2 } from "lucide-react";
+import { useDevices } from "@/lib/hooks";
+import { aiAPI } from "@/lib/api";
 
 interface Device {
   id: string;
@@ -11,14 +13,6 @@ interface Device {
   riskScore: number;
 }
 
-const devices: Device[] = [
-  { id: "1", name: "Web Server 01", type: "Server", ip: "10.0.1.10", riskScore: 15 },
-  { id: "2", name: "App Server 01", type: "Server", ip: "10.0.1.11", riskScore: 35 },
-  { id: "3", name: "Workstation-JSmith", type: "Workstation", ip: "10.0.3.100", riskScore: 85 },
-  { id: "4", name: "IoT Sensor Hub", type: "IoT", ip: "10.0.6.10", riskScore: 95 },
-  { id: "5", name: "File Server", type: "Server", ip: "10.0.1.12", riskScore: 45 },
-];
-
 interface AIAnalysis {
   summary: string;
   riskAssessment: string;
@@ -27,79 +21,58 @@ interface AIAnalysis {
   prediction: string;
 }
 
-const getDeviceAnalysis = (device: Device): AIAnalysis => {
-  if (device.riskScore >= 80) {
-    return {
-      summary: `Critical security concerns detected on ${device.name}. Immediate remediation required.`,
-      riskAssessment: "This device poses a significant risk to the network infrastructure. Multiple high-severity vulnerabilities have been identified that could be exploited by threat actors.",
-      threats: [
-        "Unpatched critical vulnerabilities detected",
-        "Suspicious outbound connections observed",
-        "Default credentials may still be in use",
-        "Exposed management interfaces detected",
-      ],
-      recommendations: [
-        "Immediately isolate this device from critical network segments",
-        "Apply all pending security patches",
-        "Conduct full forensic analysis",
-        "Reset all credentials and implement strong password policy",
-        "Enable enhanced monitoring and logging",
-      ],
-      prediction: "Without intervention, there is a 78% probability of compromise within 7 days based on current threat intelligence.",
-    };
-  } else if (device.riskScore >= 50) {
-    return {
-      summary: `Moderate security concerns identified on ${device.name}. Remediation recommended within 48 hours.`,
-      riskAssessment: "This device has several security gaps that should be addressed promptly to maintain network integrity.",
-      threats: [
-        "Outdated software components detected",
-        "Missing security headers on web services",
-        "Weak encryption protocols in use",
-      ],
-      recommendations: [
-        "Schedule maintenance window for security updates",
-        "Review and harden service configurations",
-        "Implement network segmentation",
-        "Enable intrusion detection monitoring",
-      ],
-      prediction: "Current trajectory suggests 35% chance of security incident within 30 days if not addressed.",
-    };
-  } else {
-    return {
-      summary: `${device.name} is operating within acceptable security parameters.`,
-      riskAssessment: "This device demonstrates good security hygiene with only minor improvements recommended.",
-      threats: [
-        "No critical threats detected",
-        "Minor configuration optimizations available",
-      ],
-      recommendations: [
-        "Continue regular patch management",
-        "Maintain current security monitoring",
-        "Review access controls quarterly",
-        "Consider enabling additional logging",
-      ],
-      prediction: "Based on current posture, this device presents minimal risk with a 5% probability of security incident in the next 90 days.",
-    };
-  }
-};
-
 const AIReport = () => {
+  const { devices: storeDevices, fetchDevices } = useDevices();
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<AIAnalysis | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const handleDeviceSelect = (device: Device) => {
+  useEffect(() => {
+    fetchDevices();
+  }, [fetchDevices]);
+
+  // Map store devices to local interface
+  const devices: Device[] = storeDevices.map((d: any) => ({
+    id: d.id,
+    name: d.name,
+    type: d.device_type || d.type || 'Unknown',
+    ip: d.ip,
+    riskScore: d.risk_score || 0
+  }));
+
+  const handleDeviceSelect = async (device: Device) => {
     setSelectedDevice(device);
     setDropdownOpen(false);
     setIsAnalyzing(true);
     setAnalysis(null);
 
-    // Simulate AI analysis time
-    setTimeout(() => {
-      setAnalysis(getDeviceAnalysis(device));
+    try {
+      const { data } = await aiAPI.analyze(device.id);
+
+      // Transform API response to AIAnalysis interface
+      // Backend returns: { analysis: { summary, riskAssessment: { factors... }, recommendations: [], ... } }
+      const apiAnalysis = data.analysis;
+
+      setAnalysis({
+        summary: apiAnalysis.summary,
+        riskAssessment: apiAnalysis.riskAssessment.factors ? apiAnalysis.riskAssessment.factors.join('. ') : "Risk assessment completed.",
+        threats: apiAnalysis.vulnerabilities?.details?.map((v: any) => `${v.severity.toUpperCase()}: ${v.title}`) || [],
+        recommendations: apiAnalysis.recommendations?.map((r: any) => r.action) || [],
+        prediction: "AI prediction based on current threat vectors." // Backend doesn't seem to return prediction yet
+      });
+    } catch (error) {
+      console.error("Analysis failed:", error);
+      setAnalysis({
+        summary: "Failed to generate analysis.",
+        riskAssessment: "Error connecting to AI service.",
+        threats: [],
+        recommendations: ["Retry analysis"],
+        prediction: "N/A"
+      });
+    } finally {
       setIsAnalyzing(false);
-    }, 2000);
+    }
   };
 
   return (

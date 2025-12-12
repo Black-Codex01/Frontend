@@ -1,70 +1,43 @@
 import { Layout } from "@/components/layout/Layout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { ShieldOff, AlertTriangle, Clock, User, CheckCircle, XCircle, Power } from "lucide-react";
-
-interface QuarantineDevice {
-  id: string;
-  name: string;
-  ip: string;
-  reason: string;
-  quarantinedAt: string;
-  quarantinedBy: string;
-}
-
-interface AuditLog {
-  id: string;
-  timestamp: string;
-  action: string;
-  target: string;
-  user: string;
-  status: "success" | "failed";
-}
-
-const quarantinedDevices: QuarantineDevice[] = [
-  {
-    id: "1",
-    name: "IoT Sensor Hub",
-    ip: "10.0.6.10",
-    reason: "Suspicious outbound traffic to known C2 server",
-    quarantinedAt: "2024-01-15 10:32:00",
-    quarantinedBy: "admin@blackcodex.io",
-  },
-  {
-    id: "2",
-    name: "Workstation-Unknown",
-    ip: "10.0.3.200",
-    reason: "Unauthorized device detected on network",
-    quarantinedAt: "2024-01-14 16:45:00",
-    quarantinedBy: "system",
-  },
-];
-
-const auditLogs: AuditLog[] = [
-  { id: "1", timestamp: "2024-01-15 14:32:00", action: "QUARANTINE_DEVICE", target: "10.0.6.10", user: "admin@blackcodex.io", status: "success" },
-  { id: "2", timestamp: "2024-01-15 14:30:00", action: "THREAT_DETECTED", target: "10.0.6.10", user: "system", status: "success" },
-  { id: "3", timestamp: "2024-01-14 16:45:00", action: "AUTO_QUARANTINE", target: "10.0.3.200", user: "system", status: "success" },
-  { id: "4", timestamp: "2024-01-14 12:00:00", action: "RELEASE_DEVICE", target: "10.0.3.101", user: "admin@blackcodex.io", status: "success" },
-  { id: "5", timestamp: "2024-01-13 09:15:00", action: "QUARANTINE_DEVICE", target: "10.0.3.101", user: "security@blackcodex.io", status: "success" },
-];
+import { ShieldOff, Clock, User, CheckCircle, XCircle, Power } from "lucide-react";
+import { useQuarantineStore } from "@/lib/store";
 
 const Quarantine = () => {
+  const { quarantinedDevices, logs, fetchQuarantinedDevices, fetchLogs, releaseDevice, quarantineDevice } = useQuarantineStore();
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<"quarantine" | "release" | "killswitch">("quarantine");
-  const [selectedDevice, setSelectedDevice] = useState<QuarantineDevice | null>(null);
+  const [selectedDevice, setSelectedDevice] = useState<any | null>(null);
   const [killSwitchConfirm, setKillSwitchConfirm] = useState("");
 
-  const handleAction = (action: "quarantine" | "release" | "killswitch", device?: QuarantineDevice) => {
+  useEffect(() => {
+    fetchQuarantinedDevices();
+    fetchLogs();
+  }, []);
+
+  const handleAction = (action: "quarantine" | "release" | "killswitch", device?: any) => {
     setModalAction(action);
     setSelectedDevice(device || null);
     setShowModal(true);
     setKillSwitchConfirm("");
   };
 
-  const confirmAction = () => {
-    // In a real app, this would trigger the actual action
-    setShowModal(false);
-    setKillSwitchConfirm("");
+  const confirmAction = async () => {
+    try {
+      if (modalAction === "release" && selectedDevice) {
+        await releaseDevice(selectedDevice.id);
+      } else if (modalAction === "killswitch") {
+        // Implement killswitch if supported by API, or standard warning
+        console.warn("Kill switch activated (demo/API pending)");
+        // Triggering a quarantine on all devices could be implemented here
+      }
+      setShowModal(false);
+      setKillSwitchConfirm("");
+    } catch (error) {
+      console.error("Action failed:", error);
+      // Could add toast notification here
+    }
   };
 
   return (
@@ -125,7 +98,7 @@ const Quarantine = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {quarantinedDevices.map((device) => (
+              {quarantinedDevices.map((device: any) => (
                 <div
                   key={device.id}
                   className="p-4 rounded-lg bg-destructive/10 border border-destructive/30"
@@ -143,17 +116,14 @@ const Quarantine = () => {
                     </button>
                   </div>
                   <p className="text-sm text-muted-foreground mb-3">
-                    {device.reason}
+                    {device.quarantine_reason || "Manual Quarantine"}
                   </p>
                   <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {device.quarantinedAt}
+                      {new Date(device.quarantined_at).toLocaleString()}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <User className="w-3 h-3" />
-                      {device.quarantinedBy}
-                    </div>
+                    {/* Backend might not return user yet, strict type checking avoided for now */}
                   </div>
                 </div>
               ))}
@@ -171,7 +141,9 @@ const Quarantine = () => {
           </div>
 
           <div className="space-y-3 max-h-[400px] overflow-y-auto">
-            {auditLogs.map((log) => (
+            {logs.length === 0 ? (
+              <p className="text-center text-muted-foreground text-sm">No recent activity logs.</p>
+            ) : logs.map((log: any) => (
               <div
                 key={log.id}
                 className="p-3 rounded-lg bg-muted/30 border border-border/30"
@@ -179,14 +151,14 @@ const Quarantine = () => {
                 <div className="flex items-center justify-between mb-2">
                   <span className={cn(
                     "text-xs font-mono px-2 py-0.5 rounded-full",
-                    log.action.includes("QUARANTINE") && "bg-destructive/20 text-destructive",
-                    log.action.includes("RELEASE") && "bg-success/20 text-success",
-                    log.action.includes("THREAT") && "bg-warning/20 text-warning"
+                    (log.action?.includes("QUARANTINE") || log.action?.includes("DELETE")) && "bg-destructive/20 text-destructive",
+                    (log.action?.includes("RELEASE") || log.action?.includes("CREATE")) && "bg-success/20 text-success",
+                    log.action?.includes("THREAT") && "bg-warning/20 text-warning"
                   )}>
                     {log.action}
                   </span>
                   <span className="flex items-center gap-1 text-xs">
-                    {log.status === "success" ? (
+                    {log.status === "success" || !log.status ? (
                       <CheckCircle className="w-3 h-3 text-success" />
                     ) : (
                       <XCircle className="w-3 h-3 text-destructive" />
@@ -194,9 +166,9 @@ const Quarantine = () => {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                  <span className="font-mono text-secondary">{log.target}</span>
-                  <span>{log.user}</span>
-                  <span>{log.timestamp}</span>
+                  <span className="font-mono text-secondary">{log.resource_id}</span>
+                  <span>{log.user_id}</span>
+                  <span>{new Date(log.timestamp).toLocaleString()}</span>
                 </div>
               </div>
             ))}

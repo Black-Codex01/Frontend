@@ -1,12 +1,13 @@
 import { Layout } from "@/components/layout/Layout";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Server, Router, Monitor, Smartphone, Printer, Database, Shield } from "lucide-react";
+import { Server, Router, Monitor, Smartphone, Printer, Database, Shield, Loader2 } from "lucide-react";
+import { networkAPI } from "@/lib/api";
 
 interface NetworkNode {
   id: string;
   name: string;
-  type: "server" | "router" | "workstation" | "mobile" | "printer" | "database" | "firewall";
+  type: "server" | "router" | "workstation" | "mobile" | "printer" | "database" | "firewall" | "gateway" | "iot";
   risk: "low" | "medium" | "high" | "critical";
   ip: string;
   status: "online" | "offline" | "warning";
@@ -15,25 +16,56 @@ interface NetworkNode {
   connections: string[];
 }
 
-const nodes: NetworkNode[] = [
-  { id: "fw1", name: "Main Firewall", type: "firewall", risk: "low", ip: "10.0.0.1", status: "online", x: 50, y: 10, connections: ["r1"] },
-  { id: "r1", name: "Core Router", type: "router", risk: "low", ip: "10.0.0.2", status: "online", x: 50, y: 25, connections: ["s1", "s2", "s3"] },
-  { id: "s1", name: "App Server 01", type: "server", risk: "medium", ip: "10.0.1.10", status: "online", x: 20, y: 45, connections: ["db1"] },
-  { id: "s2", name: "Web Server 01", type: "server", risk: "low", ip: "10.0.1.11", status: "online", x: 50, y: 45, connections: ["db1"] },
-  { id: "s3", name: "File Server", type: "server", risk: "high", ip: "10.0.1.12", status: "warning", x: 80, y: 45, connections: [] },
-  { id: "db1", name: "Database Primary", type: "database", risk: "low", ip: "10.0.2.10", status: "online", x: 35, y: 65, connections: [] },
-  { id: "w1", name: "Workstation 01", type: "workstation", risk: "low", ip: "10.0.3.100", status: "online", x: 15, y: 80, connections: [] },
-  { id: "w2", name: "Workstation 02", type: "workstation", risk: "critical", ip: "10.0.3.101", status: "online", x: 35, y: 80, connections: [] },
-  { id: "m1", name: "Mobile Device", type: "mobile", risk: "medium", ip: "10.0.4.50", status: "online", x: 65, y: 80, connections: [] },
-  { id: "p1", name: "Network Printer", type: "printer", risk: "low", ip: "10.0.5.10", status: "offline", x: 85, y: 80, connections: [] },
-];
-
 const Topology = () => {
+  const [nodes, setNodes] = useState<NetworkNode[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedNode, setSelectedNode] = useState<NetworkNode | null>(null);
   const [riskFilter, setRiskFilter] = useState<string>("all");
 
-  const getNodeIcon = (type: NetworkNode["type"]) => {
-    const icons = {
+  useEffect(() => {
+    const fetchTopology = async () => {
+      try {
+        const { data } = await networkAPI.getTopology();
+        // Backend returns: { nodes: { id, type, data: {...}, position: {x,y} }[], edges: {source, target}[] }
+
+        const backendNodes = data.nodes || [];
+        const backendEdges = data.edges || [];
+
+        // Map edges to adjacency
+        const connectionsMap: Record<string, string[]> = {};
+        backendEdges.forEach((edge: any) => {
+          if (!connectionsMap[edge.source]) connectionsMap[edge.source] = [];
+          connectionsMap[edge.source].push(edge.target);
+        });
+
+        // Transform nodes
+        const transformedNodes: NetworkNode[] = backendNodes.map((n: any) => ({
+          id: n.id,
+          name: n.data.label || n.id,
+          type: (n.data.deviceType || n.type || 'server').toLowerCase(),
+          risk: (n.data.riskLevel || 'low').toLowerCase(),
+          ip: n.data.ip || '0.0.0.0',
+          status: (n.data.status || 'offline').toLowerCase(),
+          // Convert absolute positions (centered at 400,300) to percentage (0-100)
+          // Assuming 800x600 canvas. 
+          x: (n.position.x / 800) * 100,
+          y: (n.position.y / 600) * 100,
+          connections: connectionsMap[n.id] || []
+        }));
+
+        setNodes(transformedNodes);
+      } catch (error) {
+        console.error("Failed to fetch topology:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTopology();
+  }, []);
+
+  const getNodeIcon = (type: string) => {
+    const icons: Record<string, any> = {
       server: Server,
       router: Router,
       workstation: Monitor,
@@ -41,33 +73,36 @@ const Topology = () => {
       printer: Printer,
       database: Database,
       firewall: Shield,
+      gateway: Router,
+      iot: Monitor,
     };
-    return icons[type];
+    return icons[type] || Server;
   };
 
-  const getRiskColor = (risk: NetworkNode["risk"]) => {
-    const colors = {
+  const getRiskColor = (risk: string) => {
+    const colors: Record<string, string> = {
       low: "text-success border-success/50 bg-success/10",
       medium: "text-warning border-warning/50 bg-warning/10",
       high: "text-orange-500 border-orange-500/50 bg-orange-500/10",
       critical: "text-destructive border-destructive/50 bg-destructive/10",
     };
-    return colors[risk];
+    return colors[risk] || colors.low;
   };
 
   const getConnectionColor = (node1: NetworkNode, node2: NetworkNode) => {
+    const risks = ["low", "medium", "high", "critical"];
     const maxRisk = Math.max(
-      ["low", "medium", "high", "critical"].indexOf(node1.risk),
-      ["low", "medium", "high", "critical"].indexOf(node2.risk)
+      risks.indexOf(node1.risk),
+      risks.indexOf(node2.risk)
     );
     const colors = ["stroke-success/40", "stroke-warning/40", "stroke-orange-500/40", "stroke-destructive/40"];
-    return colors[maxRisk];
+    return colors[maxRisk] || colors[0];
   };
 
   const filteredNodes = useMemo(() => {
     if (riskFilter === "all") return nodes;
     return nodes.filter((n) => n.risk === riskFilter);
-  }, [riskFilter]);
+  }, [riskFilter, nodes]);
 
   const connections = useMemo(() => {
     const lines: { from: NetworkNode; to: NetworkNode }[] = [];
@@ -80,7 +115,7 @@ const Topology = () => {
       });
     });
     return lines;
-  }, []);
+  }, [nodes]);
 
   return (
     <Layout>

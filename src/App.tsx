@@ -15,26 +15,41 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/topology" element={<Topology />} />
-          <Route path="/inventory" element={<Inventory />} />
-          <Route path="/intruder-feed" element={<IntruderFeed />} />
-          <Route path="/scan-engine" element={<ScanEngine />} />
-          <Route path="/ai-report" element={<AIReport />} />
-          <Route path="/quarantine" element={<Quarantine />} />
-          <Route path="/admin-center" element={<AdminCenter />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+import { useEffect } from "react";
+import { connectSocket, disconnectSocket } from "@/lib/socket";
+
+const App = () => {
+  useEffect(() => {
+    // Initialize WebSocket connection
+    // Passing a dummy token since dev mode bypasses strict auth
+    connectSocket("dev-token");
+
+    return () => {
+      disconnectSocket();
+    };
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/topology" element={<Topology />} />
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/intruder-feed" element={<IntruderFeed />} />
+            <Route path="/scan-engine" element={<ScanEngine />} />
+            <Route path="/ai-report" element={<AIReport />} />
+            <Route path="/quarantine" element={<Quarantine />} />
+            <Route path="/admin-center" element={<AdminCenter />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;

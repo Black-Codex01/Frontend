@@ -2,6 +2,7 @@ import { Layout } from "@/components/layout/Layout";
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, AlertCircle, Info, Shield, Clock, MapPin, Monitor } from "lucide-react";
+import { useAlerts } from "@/lib/hooks";
 
 interface Alert {
   id: string;
@@ -10,110 +11,24 @@ interface Alert {
   title: string;
   description: string;
   source: string;
-  sourceIp: string;
-  targetIp: string;
+  source_ip: string;
+  target_ip: string;
   location: string;
-  status: "active" | "investigating" | "resolved";
+  acknowledged: boolean;
 }
 
-const alerts: Alert[] = [
-  {
-    id: "1",
-    timestamp: "2024-01-15 14:32:45",
-    severity: "critical",
-    title: "Ransomware Activity Detected",
-    description: "Suspicious file encryption patterns detected on file server. Immediate action required.",
-    source: "File Server 01",
-    sourceIp: "185.234.72.19",
-    targetIp: "10.0.1.12",
-    location: "Russia",
-    status: "active",
-  },
-  {
-    id: "2",
-    timestamp: "2024-01-15 14:28:12",
-    severity: "high",
-    title: "Brute Force SSH Attack",
-    description: "Multiple failed SSH login attempts from external IP. Account lockout triggered.",
-    source: "Web Server 01",
-    sourceIp: "45.33.32.156",
-    targetIp: "10.0.1.10",
-    location: "China",
-    status: "investigating",
-  },
-  {
-    id: "3",
-    timestamp: "2024-01-15 14:15:33",
-    severity: "high",
-    title: "Unauthorized Port Scan",
-    description: "Network reconnaissance activity detected from external source.",
-    source: "Firewall",
-    sourceIp: "103.21.244.0",
-    targetIp: "10.0.0.1",
-    location: "Vietnam",
-    status: "resolved",
-  },
-  {
-    id: "4",
-    timestamp: "2024-01-15 13:45:22",
-    severity: "medium",
-    title: "Suspicious DNS Query",
-    description: "DNS request to known malicious domain blocked.",
-    source: "Workstation-JSmith",
-    sourceIp: "10.0.3.100",
-    targetIp: "8.8.8.8",
-    location: "Internal",
-    status: "investigating",
-  },
-  {
-    id: "5",
-    timestamp: "2024-01-15 13:22:11",
-    severity: "medium",
-    title: "Anomalous Data Transfer",
-    description: "Unusual outbound data volume detected from IoT device.",
-    source: "IoT Sensor Hub",
-    sourceIp: "10.0.6.10",
-    targetIp: "External",
-    location: "Internal",
-    status: "active",
-  },
-  {
-    id: "6",
-    timestamp: "2024-01-15 12:55:08",
-    severity: "low",
-    title: "Failed Authentication",
-    description: "Multiple failed login attempts to admin portal.",
-    source: "Admin Portal",
-    sourceIp: "10.0.3.101",
-    targetIp: "10.0.1.10",
-    location: "Internal",
-    status: "resolved",
-  },
-  {
-    id: "7",
-    timestamp: "2024-01-15 12:30:45",
-    severity: "info",
-    title: "New Device Connected",
-    description: "Unrecognized MAC address joined the network.",
-    source: "Network Switch",
-    sourceIp: "N/A",
-    targetIp: "10.0.3.200",
-    location: "Internal",
-    status: "investigating",
-  },
-];
-
 const IntruderFeed = () => {
+  const { alerts } = useAlerts();
   const [severityFilter, setSeverityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
   const filteredAlerts = useMemo(() => {
     return alerts.filter((alert) => {
       const matchesSeverity = severityFilter === "all" || alert.severity === severityFilter;
-      const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+      const matchesStatus = statusFilter === "all" || (alert.acknowledged ? "resolved" : "active") === statusFilter;
       return matchesSeverity && matchesStatus;
     });
-  }, [severityFilter, statusFilter]);
+  }, [alerts, severityFilter, statusFilter]);
 
   const getSeverityIcon = (severity: Alert["severity"]) => {
     const icons = {
@@ -137,23 +52,23 @@ const IntruderFeed = () => {
     return styles[severity];
   };
 
-  const getStatusStyles = (status: Alert["status"]) => {
+  const getStatusStyles = (status: string) => {
     const styles = {
       active: "bg-destructive/20 text-destructive",
       investigating: "bg-warning/20 text-warning",
       resolved: "bg-success/20 text-success",
     };
-    return styles[status];
+    return styles[status] || styles.active;
   };
 
   const severityCounts = useMemo(() => {
     return {
-      critical: alerts.filter((a) => a.severity === "critical" && a.status !== "resolved").length,
-      high: alerts.filter((a) => a.severity === "high" && a.status !== "resolved").length,
-      medium: alerts.filter((a) => a.severity === "medium" && a.status !== "resolved").length,
-      low: alerts.filter((a) => a.severity === "low" && a.status !== "resolved").length,
+      critical: alerts.filter((a) => a.severity === "critical" && !a.acknowledged).length,
+      high: alerts.filter((a) => a.severity === "high" && !a.acknowledged).length,
+      medium: alerts.filter((a) => a.severity === "medium" && !a.acknowledged).length,
+      low: alerts.filter((a) => a.severity === "low" && !a.acknowledged).length,
     };
-  }, []);
+  }, [alerts]);
 
   return (
     <Layout>
@@ -248,9 +163,9 @@ const IntruderFeed = () => {
                     </h3>
                     <span className={cn(
                       "px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-full",
-                      getStatusStyles(alert.status)
+                      getStatusStyles(alert.acknowledged ? "resolved" : "active")
                     )}>
-                      {alert.status}
+                      {alert.acknowledged ? "resolved" : "active"}
                     </span>
                   </div>
 
@@ -277,11 +192,11 @@ const IntruderFeed = () => {
                 <div className="text-right text-xs space-y-1">
                   <div>
                     <span className="text-muted-foreground">Source: </span>
-                    <span className="font-mono text-destructive">{alert.sourceIp}</span>
+                    <span className="font-mono text-destructive">{alert.source_ip}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Target: </span>
-                    <span className="font-mono text-secondary">{alert.targetIp}</span>
+                    <span className="font-mono text-secondary">{alert.target_ip}</span>
                   </div>
                 </div>
               </div>
