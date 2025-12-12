@@ -1,0 +1,236 @@
+import { Layout } from "@/components/layout/Layout";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { Key, ExternalLink, Server, Router, Shield, Database, Wifi, Lock, Eye, EyeOff } from "lucide-react";
+
+interface AdminDevice {
+  id: string;
+  name: string;
+  type: "server" | "router" | "firewall" | "database" | "switch";
+  ip: string;
+  adminUrl: string;
+  protocol: string;
+  lastAccess: string;
+  status: "online" | "offline" | "maintenance";
+}
+
+const adminDevices: AdminDevice[] = [
+  {
+    id: "1",
+    name: "Main Firewall",
+    type: "firewall",
+    ip: "10.0.0.1",
+    adminUrl: "https://10.0.0.1:8443",
+    protocol: "HTTPS",
+    lastAccess: "2 hours ago",
+    status: "online",
+  },
+  {
+    id: "2",
+    name: "Core Router",
+    type: "router",
+    ip: "10.0.0.2",
+    adminUrl: "https://10.0.0.2",
+    protocol: "SSH/HTTPS",
+    lastAccess: "1 day ago",
+    status: "online",
+  },
+  {
+    id: "3",
+    name: "Web Server 01",
+    type: "server",
+    ip: "10.0.1.10",
+    adminUrl: "ssh://10.0.1.10",
+    protocol: "SSH",
+    lastAccess: "30 min ago",
+    status: "online",
+  },
+  {
+    id: "4",
+    name: "Database Primary",
+    type: "database",
+    ip: "10.0.2.10",
+    adminUrl: "https://10.0.2.10:5432",
+    protocol: "PostgreSQL Admin",
+    lastAccess: "4 hours ago",
+    status: "online",
+  },
+  {
+    id: "5",
+    name: "Core Switch L3",
+    type: "switch",
+    ip: "10.0.0.5",
+    adminUrl: "https://10.0.0.5",
+    protocol: "HTTPS",
+    lastAccess: "3 days ago",
+    status: "maintenance",
+  },
+  {
+    id: "6",
+    name: "Backup Server",
+    type: "server",
+    ip: "10.0.1.20",
+    adminUrl: "https://10.0.1.20:5000",
+    protocol: "HTTPS",
+    lastAccess: "1 week ago",
+    status: "offline",
+  },
+];
+
+const AdminCenter = () => {
+  const [showCredentials, setShowCredentials] = useState<string | null>(null);
+
+  const getDeviceIcon = (type: AdminDevice["type"]) => {
+    const icons = {
+      server: Server,
+      router: Router,
+      firewall: Shield,
+      database: Database,
+      switch: Wifi,
+    };
+    return icons[type];
+  };
+
+  const getStatusStyles = (status: AdminDevice["status"]) => {
+    const styles = {
+      online: "bg-success/20 text-success",
+      offline: "bg-muted text-muted-foreground",
+      maintenance: "bg-warning/20 text-warning",
+    };
+    return styles[status];
+  };
+
+  return (
+    <Layout>
+      <div className="mb-6 animate-fade-in">
+        <h1 className="text-3xl font-display font-bold text-foreground mb-2">
+          Admin Login Center
+        </h1>
+        <p className="text-muted-foreground">
+          Centralized device administration portal with secure access
+        </p>
+      </div>
+
+      {/* Security Notice */}
+      <div className="glass-panel p-4 mb-6 border border-warning/30 animate-fade-in" style={{ animationDelay: "100ms" }}>
+        <div className="flex items-center gap-3">
+          <Lock className="w-5 h-5 text-warning" />
+          <p className="text-sm text-warning">
+            All admin access is logged and monitored. Use strong authentication and follow security protocols.
+          </p>
+        </div>
+      </div>
+
+      {/* Device Grid */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {adminDevices.map((device, index) => {
+          const Icon = getDeviceIcon(device.type);
+          return (
+            <div
+              key={device.id}
+              className="glass-panel p-6 hover:border-primary/50 transition-all group animate-fade-in"
+              style={{ animationDelay: `${200 + index * 50}ms` }}
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div className={cn(
+                  "p-3 rounded-lg",
+                  device.status === "online" && "bg-primary/20 text-primary",
+                  device.status === "offline" && "bg-muted text-muted-foreground",
+                  device.status === "maintenance" && "bg-warning/20 text-warning"
+                )}>
+                  <Icon className="w-6 h-6" />
+                </div>
+                <span className={cn(
+                  "px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-full",
+                  getStatusStyles(device.status)
+                )}>
+                  {device.status}
+                </span>
+              </div>
+
+              <h3 className="text-lg font-display font-semibold text-foreground mb-1">
+                {device.name}
+              </h3>
+              <p className="text-sm font-mono text-secondary mb-4">{device.ip}</p>
+
+              <div className="space-y-2 text-sm mb-4">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Protocol</span>
+                  <span className="text-foreground">{device.protocol}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Last Access</span>
+                  <span className="text-foreground">{device.lastAccess}</span>
+                </div>
+              </div>
+
+              {/* Credentials (Demo) */}
+              <div className="p-3 rounded-lg bg-muted/30 mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs text-muted-foreground uppercase tracking-wider">
+                    Credentials
+                  </span>
+                  <button
+                    onClick={() => setShowCredentials(showCredentials === device.id ? null : device.id)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showCredentials === device.id ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                {showCredentials === device.id ? (
+                  <div className="space-y-1 text-xs font-mono">
+                    <p><span className="text-muted-foreground">User:</span> admin</p>
+                    <p><span className="text-muted-foreground">Pass:</span> ********</p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Click eye to reveal</p>
+                )}
+              </div>
+
+              <a
+                href={device.adminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-display uppercase tracking-wider text-sm transition-all",
+                  device.status === "online"
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90 neon-border"
+                    : "bg-muted text-muted-foreground cursor-not-allowed"
+                )}
+                onClick={(e) => device.status !== "online" && e.preventDefault()}
+              >
+                <Key className="w-4 h-4" />
+                Access Admin
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Quick SSH Access */}
+      <div className="mt-8 glass-panel p-6 animate-fade-in" style={{ animationDelay: "500ms" }}>
+        <h3 className="text-lg font-display font-semibold text-foreground mb-4">
+          Quick SSH Access
+        </h3>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {adminDevices.filter(d => d.protocol.includes("SSH") && d.status === "online").map((device) => (
+            <div
+              key={device.id}
+              className="p-4 rounded-lg bg-muted/30 border border-border/50 font-mono text-sm"
+            >
+              <p className="text-muted-foreground mb-2"># {device.name}</p>
+              <p className="text-secondary">ssh admin@{device.ip}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Layout>
+  );
+};
+
+export default AdminCenter;
