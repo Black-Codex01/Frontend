@@ -173,7 +173,100 @@ const AIBot = () => {
             // Check for special commands
             const lowerMsg = messageToSend.toLowerCase();
 
-            if (lowerMsg.includes('security status') || lowerMsg.includes('status')) {
+            // Handle "Run Scan" - ask for confirmation first
+            if (lowerMsg.includes('run scan') || lowerMsg.includes('start scan')) {
+                const confirmMsg: Message = {
+                    id: (Date.now() + 1).toString(),
+                    content: "🔍 **Ready to scan your network!**\n\nI'll scan your WiFi network to:\n• Discover all connected devices\n• Categorize IoT vs Normal devices\n• Find vulnerabilities\n• Generate remediation steps\n\n**Would you like to proceed with the scan?**",
+                    sender: 'bot',
+                    timestamp: new Date(),
+                    suggestions: ['Yes, start scanning', 'No, cancel']
+                };
+                setMessages(prev => [...prev, confirmMsg]);
+            }
+            // Handle scan confirmation
+            else if (lowerMsg.includes('yes') && (lowerMsg.includes('scan') || lowerMsg.includes('start'))) {
+                // User confirmed - run the Gemini-powered scan
+                const startMsg: Message = {
+                    id: (Date.now() + 1).toString(),
+                    content: "🚀 **Scanning network with Gemini AI...**\n\nPlease wait while I:\n1. Discover all devices on your network\n2. Categorize them (IoT vs Normal)\n3. Check for vulnerabilities\n4. Generate security report\n\n⏳ This may take 30-60 seconds...",
+                    sender: 'bot',
+                    timestamp: new Date()
+                };
+                setMessages(prev => [...prev, startMsg]);
+                setIsThinking(true);
+
+                try {
+                    const { data } = await aiAPI.geminiScanReport();
+
+                    if (data.success) {
+                        // Format the scan results
+                        const summary = data.scanSummary;
+                        const iotList = data.devices?.iot?.slice(0, 5).map((d: any) => `  • ${d.name} (${d.vendor || 'Unknown'}) - ${d.ip}`).join('\n') || '  None found';
+                        const normalList = data.devices?.normal?.slice(0, 5).map((d: any) => `  • ${d.name} (${d.vendor || 'Unknown'}) - ${d.ip}`).join('\n') || '  None found';
+                        const vulnList = data.vulnerabilities?.slice(0, 5).map((v: any) => `  • [${v.severity?.toUpperCase()}] ${v.title} on ${v.device}`).join('\n') || '  No vulnerabilities detected';
+
+                        // Summary message
+                        const summaryMsg: Message = {
+                            id: (Date.now() + 2).toString(),
+                            content: `✅ **Scan Complete!** (${summary?.scanDuration || 'N/A'})\n\n📊 **Summary:**\n• Total Devices: ${summary?.totalDevices || 0}\n• IoT Devices: ${summary?.iotDevices || 0}\n• Normal Devices: ${summary?.normalDevices || 0}\n• Vulnerabilities: ${summary?.vulnerabilities || 0}\n• Open Ports: ${summary?.openPorts || 0}\n\n🌐 **IoT Devices:**\n${iotList}\n\n💻 **Normal Devices:**\n${normalList}\n\n⚠️ **Vulnerabilities:**\n${vulnList}`,
+                            sender: 'bot',
+                            timestamp: new Date(),
+                            suggestions: ['Show AI Report', 'Scan Again', 'Security Status']
+                        };
+                        setMessages(prev => [...prev, summaryMsg]);
+
+                        // Store the AI report for later
+                        (window as any).__lastGeminiReport = data.aiReport;
+                    } else {
+                        throw new Error(data.error || 'Scan failed');
+                    }
+                } catch (scanError: any) {
+                    const errorMsg: Message = {
+                        id: (Date.now() + 2).toString(),
+                        content: `❌ **Scan Error**\n\n${scanError.message || 'Failed to complete network scan'}\n\nPlease make sure the backend is running and try again.`,
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Try Again', 'Security Status']
+                    };
+                    setMessages(prev => [...prev, errorMsg]);
+                }
+            }
+            // Show AI Report
+            else if (lowerMsg.includes('show ai report') || lowerMsg.includes('show report') || lowerMsg.includes('ai report')) {
+                const aiReport = (window as any).__lastGeminiReport;
+                if (aiReport) {
+                    const reportMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        content: `📝 **Gemini AI Security Report:**\n\n${aiReport}`,
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Run New Scan', 'Security Status']
+                    };
+                    setMessages(prev => [...prev, reportMsg]);
+                } else {
+                    const noReportMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        content: "No AI report available yet. Would you like to run a network scan first?",
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Run Scan', 'Security Status']
+                    };
+                    setMessages(prev => [...prev, noReportMsg]);
+                }
+            }
+            // Cancel scan
+            else if (lowerMsg.includes('no') && lowerMsg.includes('cancel')) {
+                const cancelMsg: Message = {
+                    id: (Date.now() + 1).toString(),
+                    content: "Okay, scan cancelled. Let me know if you need anything else!",
+                    sender: 'bot',
+                    timestamp: new Date(),
+                    suggestions: ['Security Status', 'Help']
+                };
+                setMessages(prev => [...prev, cancelMsg]);
+            }
+            else if (lowerMsg.includes('security status') || lowerMsg.includes('status')) {
                 // Provide live security status
                 await fetchSecurityData();
                 const statusMsg: Message = {
@@ -181,7 +274,7 @@ const AIBot = () => {
                     content: `📊 **Current Security Status:**\n• Score: ${securityData.score}/100\n• Active Alerts: ${securityData.alerts}\n• Critical Issues: ${securityData.criticalVulns}\n\nYour network is ${securityData.score < 50 ? 'secure' : 'at risk'}. Would you like detailed analysis?`,
                     sender: 'bot',
                     timestamp: new Date(),
-                    suggestions: ['Analyze Network', 'View Alerts', 'Get Recommendations']
+                    suggestions: ['Run Scan', 'View Alerts', 'Get Recommendations']
                 };
                 setMessages(prev => [...prev, statusMsg]);
             } else if (lowerMsg.includes('analyze') || lowerMsg.includes('network scan')) {

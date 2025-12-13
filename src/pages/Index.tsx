@@ -5,6 +5,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { FeatureCard } from "@/components/ui/FeatureCard";
 import { useEffect, useState } from "react";
 import { useDeviceStore, useAlertStore, useQuarantineStore } from "@/lib/store";
+import { useSocket } from "@/lib/socket";
 import {
   Network,
   AlertTriangle,
@@ -20,6 +21,8 @@ import {
 
 interface Stats {
   securityScore: number;
+  scoreStatus: string;
+  scoreMessage: string;
   criticalAlerts: number;
   totalThreats: number;
   totalVulnerabilities: number;
@@ -29,14 +32,67 @@ const Index = () => {
   const { devices, fetchDevices } = useDeviceStore();
   const { alerts, fetchAlerts } = useAlertStore();
   const { fetchQuarantinedDevices } = useQuarantineStore();
+  const socket = useSocket();
 
   const [networkTraffic, setNetworkTraffic] = useState<string>("0 GB");
   const [stats, setStats] = useState<Stats>({
-    securityScore: 100,
+    securityScore: 0,
+    scoreStatus: 'no_scan_data',
+    scoreMessage: 'No scan data available',
     criticalAlerts: 0,
     totalThreats: 0,
     totalVulnerabilities: 0
   });
+
+  // WebSocket listener for real-time score updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleScanComplete = (data: any) => {
+      console.log('[Dashboard] Scan complete, refreshing score...', data);
+      // Fetch fresh security score after scan completes
+      const token = localStorage.getItem('token');
+      fetch('http://localhost:3001/api/security/score', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(scoreData => {
+          setStats(prev => ({
+            ...prev,
+            securityScore: scoreData.score ?? 0,
+            scoreStatus: scoreData.status || 'scan_complete',
+            scoreMessage: scoreData.message || 'Score updated'
+          }));
+        })
+        .catch(err => console.error('Failed to refresh score:', err));
+    };
+
+    const handleScoreUpdate = (data: any) => {
+      console.log('[Dashboard] Real-time score update:', data);
+      if (data.score !== undefined) {
+        setStats(prev => ({
+          ...prev,
+          securityScore: data.score,
+          scoreStatus: 'scan_complete',
+          scoreMessage: 'Score updated in real-time'
+        }));
+      }
+    };
+
+    // Listen for scan completion and score updates
+    socket.on('scan_complete', handleScanComplete);
+    socket.on('security_score_updated', handleScoreUpdate);
+    socket.on('scan', (msg: any) => {
+      if (msg.type === 'scan_complete') handleScanComplete(msg);
+      if (msg.type === 'security_score_updated') handleScoreUpdate(msg);
+    });
+
+    return () => {
+      socket.off('scan_complete', handleScanComplete);
+      socket.off('security_score_updated', handleScoreUpdate);
+      socket.off('scan');
+    };
+  }, [socket]);
 
   useEffect(() => {
     fetchDevices();
@@ -68,23 +124,32 @@ const Index = () => {
         if (statsRes.ok) {
           const statsData = await statsRes.json();
           console.log('Stats data received:', statsData);
-          
+
           // If securityScore is not in the response, try fetching from security endpoint
           let securityScore = statsData.securityScore;
+          let scoreStatus = statsData.scoreStatus || 'unknown';
+          let scoreMessage = statsData.scoreMessage || '';
+
           if (securityScore === undefined || securityScore === null) {
             try {
               const securityRes = await fetch('http://localhost:3001/api/security/score', { headers });
               if (securityRes.ok) {
                 const securityData = await securityRes.json();
-                securityScore = securityData.score ?? 100;
+                securityScore = securityData.score ?? 0;
+                scoreStatus = securityData.status || 'unknown';
+                scoreMessage = securityData.message || '';
               }
             } catch (e) {
               console.warn('Failed to fetch security score from security endpoint:', e);
+              scoreStatus = 'no_scan_data';
+              scoreMessage = 'No scan data available';
             }
           }
-          
+
           setStats({
-            securityScore: securityScore ?? 100,
+            securityScore: securityScore ?? 0,
+            scoreStatus: scoreStatus,
+            scoreMessage: scoreMessage || 'Fetching data...',
             criticalAlerts: statsData.criticalAlerts ?? 0,
             totalThreats: statsData.totalThreats ?? 0,
             totalVulnerabilities: statsData.totalVulnerabilities ?? 0
@@ -93,7 +158,7 @@ const Index = () => {
           console.error('Failed to fetch stats:', statsRes.status, statsRes.statusText);
           const errorText = await statsRes.text();
           console.error('Error response:', errorText);
-          
+
           // Try to fetch security score from alternative endpoint
           try {
             const securityRes = await fetch('http://localhost:3001/api/security/score', { headers });
@@ -101,7 +166,9 @@ const Index = () => {
               const securityData = await securityRes.json();
               setStats(prev => ({
                 ...prev,
-                securityScore: securityData.score ?? 100
+                securityScore: securityData.score ?? 0,
+                scoreStatus: securityData.status || 'no_scan_data',
+                scoreMessage: securityData.message || 'No scan data available'
               }));
             }
           } catch (e) {

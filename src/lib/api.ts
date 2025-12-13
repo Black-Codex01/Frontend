@@ -28,7 +28,7 @@ api.interceptors.response.use(
       console.error('Make sure the backend server is running on port 3001');
       return Promise.reject(new Error('Backend server is not reachable. Please check if it is running.'));
     }
-    
+
     // Don't log 401 errors as they're expected when not authenticated
     if (error.response?.status !== 401) {
       console.error('API Error:', error.message, error.response?.status);
@@ -71,6 +71,8 @@ export const vulnerabilityAPI = {
 // Report API endpoints
 export const reportAPI = {
   getReports: () => api.get('/reports'),
+  // Read-only scan report for PDF generation
+  getScanReport: () => api.get('/reports/scan-report'),
 };
 
 // Scan API endpoints
@@ -95,6 +97,8 @@ export const aiAPI = {
     api.post('/ai/chat', { message, context }),
   getRecommendations: () => api.get('/ai/recommendations'),
   analyzeNetwork: () => api.post('/ai/analyze-network'),
+  // Gemini-powered full network scan with AI report
+  geminiScanReport: () => api.post('/ai/gemini-scan-report'),
 };
 
 // Pentest API endpoints

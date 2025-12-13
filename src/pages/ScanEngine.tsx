@@ -1,9 +1,9 @@
 import { Layout } from "@/components/layout/Layout";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Play, Pause, RotateCcw, AlertTriangle, Shield, Clock, Target } from "lucide-react";
+import { Play, Pause, RotateCcw, AlertTriangle, Shield, Clock, Target, FileDown, Loader2, Scan as ScanIcon } from "lucide-react";
 import { useSocket } from "@/lib/socket";
-import { scanAPI } from "@/lib/api";
+import { scanAPI, reportAPI } from "@/lib/api";
 import { useDevices } from "@/lib/hooks";
 
 interface Vulnerability {
@@ -29,8 +29,156 @@ const ScanEngine = () => {
     estimatedTimeLeft: "0:00"
   });
   const [currentScanId, setCurrentScanId] = useState<string | null>(null);
+  const [scanComplete, setScanComplete] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   const socket = useSocket();
+
+  // Download PDF Report - READ ONLY, no side effects
+  const downloadPDF = async () => {
+    if (isScanning || isGeneratingPDF) return;
+
+    setIsGeneratingPDF(true);
+    try {
+      const { data } = await reportAPI.getScanReport();
+
+      if (!data.success) {
+        // Show detailed abort reason if available
+        const errorMsg = data.abortReason
+          ? `${data.message}\n\nReason: ${data.abortReason}`
+          : data.message || 'No completed scan found. Run a full scan first.';
+        alert(errorMsg);
+        setIsGeneratingPDF(false);
+        return;
+      }
+
+      // Use filename from API (includes Scan ID)
+      const filename = data.pdfFilename || `BlackCodex_RealTime_Scan_Report_${data.scanSummary?.scanId || 'unknown'}.pdf`;
+
+      // Create HTML content for PDF
+      const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Black Codex Security Report</title>
+  <style>
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d1117; color: #e6edf3; padding: 40px; }
+    .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #ff3366; padding-bottom: 20px; }
+    .header h1 { color: #ff3366; font-size: 28px; margin-bottom: 5px; }
+    .header p { color: #8b949e; font-size: 12px; }
+    .section { margin-bottom: 30px; page-break-inside: avoid; }
+    .section h2 { color: #ff3366; font-size: 18px; margin-bottom: 15px; border-left: 4px solid #ff3366; padding-left: 10px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+    .summary-card { background: #161b22; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #30363d; }
+    .summary-card h3 { font-size: 28px; color: #ff3366; }
+    .summary-card p { font-size: 11px; color: #8b949e; margin-top: 5px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 11px; }
+    th { background: #161b22; color: #ff3366; padding: 10px; text-align: left; border: 1px solid #30363d; }
+    td { padding: 8px 10px; border: 1px solid #30363d; background: #0d1117; }
+    .critical { color: #ff4444; font-weight: bold; }
+    .high { color: #ff8800; }
+    .medium { color: #ffcc00; }
+    .low { color: #00ff88; }
+    .safe { color: #00ff88; }
+    .footer { margin-top: 40px; text-align: center; color: #8b949e; font-size: 10px; border-top: 1px solid #30363d; padding-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🛡️ Black Codex Security Report</h1>
+    <p>Generated: ${data.generatedAt} | Scan ID: ${data.scanSummary.scanId}</p>
+  </div>
+  
+  <div class="section">
+    <h2>📊 Scan Summary</h2>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <h3>${data.scanSummary.securityScore}</h3>
+        <p>Security Score</p>
+      </div>
+      <div class="summary-card">
+        <h3 class="${data.scanSummary.riskClassification.toLowerCase()}">${data.scanSummary.riskClassification}</h3>
+        <p>Risk Level</p>
+      </div>
+      <div class="summary-card">
+        <h3>${data.scanSummary.totalDevices}</h3>
+        <p>Devices Found</p>
+      </div>
+      <div class="summary-card">
+        <h3>${data.scanSummary.vulnerabilitiesFound}</h3>
+        <p>Vulnerabilities</p>
+      </div>
+    </div>
+  </div>
+  
+  <div class="section">
+    <h2>📱 Device Status</h2>
+    <table>
+      <tr><th>IP Address</th><th>Name</th><th>Category</th><th>Status</th><th>Risk Level</th></tr>
+      ${data.devices.map((d: any) => `
+        <tr>
+          <td>${d.ip || d.ipAddress}</td>
+          <td>${d.name || d.deviceName || 'Unknown'}</td>
+          <td>${d.category}</td>
+          <td>${d.status}</td>
+          <td class="${(d.riskLevel || 'unknown').toLowerCase()}">${d.riskLevel}</td>
+        </tr>
+      `).join('')}
+    </table>
+  </div>
+  
+  <div class="section">
+    <h2>⚠️ Vulnerabilities</h2>
+    ${data.vulnerabilities.length > 0 ? `
+    <table>
+      <tr><th>CVE ID</th><th>Name</th><th>Severity</th><th>Affected Device</th><th>Mitigation</th></tr>
+      ${data.vulnerabilities.slice(0, 20).map((v: any) => `
+        <tr>
+          <td>${v.cveId}</td>
+          <td>${v.vulnerabilityName || 'N/A'}</td>
+          <td class="${v.severity}">${v.severity}</td>
+          <td>${v.affectedIP}</td>
+          <td>${v.mitigation?.slice(0, 50) || 'Update firmware'}...</td>
+        </tr>
+      `).join('')}
+    </table>` : '<p style="color: #8b949e;">No vulnerabilities detected.</p>'}
+  </div>
+  
+  <div class="section">
+    <h2>📋 Conclusion</h2>
+    <p><strong>Security Posture:</strong> ${data.conclusion.securityPosture}</p>
+    <p style="margin-top: 10px; color: #8b949e;">${data.conclusion.riskInterpretation}</p>
+    <p style="margin-top: 10px; font-style: italic; color: #8b949e;">${data.conclusion.note}</p>
+  </div>
+  
+  <div class="footer">
+    <p>Generated by Black Codex IoT Security Platform</p>
+    <p>${data.integrityNote || 'This is a forensic snapshot. No data was modified during generation.'}</p>
+    <p style="font-size: 9px; margin-top: 5px;">Scan ID: ${data.scanSummary?.scanId || 'N/A'}</p>
+  </div>
+</body>
+</html>`;
+
+      // Open print dialog for PDF
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(htmlContent);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => {
+          printWindow.print();
+        }, 500);
+      }
+
+    } catch (error: any) {
+      console.error('PDF generation failed:', error);
+      alert(error.response?.data?.message || 'Failed to generate PDF. Run a full scan first.');
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
 
   // Load initial scan status on mount - ONLY if a scan is actively running
   // Otherwise, start fresh with zeros so user sees clean state before scanning
@@ -350,7 +498,7 @@ const ScanEngine = () => {
                 ) : scanProgress >= 100 ? (
                   <Shield className="w-12 h-12 text-success mb-2" />
                 ) : (
-                  <Scan className="w-12 h-12 text-muted-foreground mb-2" />
+                  <ScanIcon className="w-12 h-12 text-muted-foreground mb-2" />
                 )}
                 <span className="text-4xl font-display font-bold text-foreground">
                   {Math.round(scanProgress)}%
@@ -372,7 +520,7 @@ const ScanEngine = () => {
             </div>
 
             {/* Controls */}
-            <div className="flex gap-4">
+            <div className="flex gap-4 flex-wrap justify-center">
               {!isScanning && scanProgress === 0 && (
                 <button
                   onClick={startScan}
@@ -409,6 +557,25 @@ const ScanEngine = () => {
                   Reset
                 </button>
               )}
+              {/* Download PDF Button - Read-only, no side effects */}
+              <button
+                onClick={downloadPDF}
+                disabled={isScanning || isGeneratingPDF}
+                className={cn(
+                  "px-6 py-3 rounded-lg font-display uppercase tracking-wider flex items-center gap-2 transition-all",
+                  isScanning || isGeneratingPDF
+                    ? "bg-muted/50 text-muted-foreground cursor-not-allowed"
+                    : "bg-secondary text-secondary-foreground hover:bg-secondary/90"
+                )}
+                title={isScanning ? "Wait for scan to complete" : "Download PDF Report"}
+              >
+                {isGeneratingPDF ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <FileDown className="w-5 h-5" />
+                )}
+                {isGeneratingPDF ? "Generating..." : "Download PDF"}
+              </button>
             </div>
           </div>
         </div>

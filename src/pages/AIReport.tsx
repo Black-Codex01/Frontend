@@ -253,12 +253,31 @@ const AIReport = () => {
           {!selectedDevice && (
             <div className="glass-panel p-12 text-center animate-fade-in" style={{ animationDelay: "100ms" }}>
               <Brain className="w-16 h-16 text-accent/50 mx-auto mb-4" />
-              <h3 className="text-xl font-display font-semibold text-foreground mb-2">
-                AI Analysis Ready
-              </h3>
-              <p className="text-muted-foreground max-w-md mx-auto">
-                Select a device from the list to generate an AI-powered security analysis with threat predictions and recommendations.
-              </p>
+              {devices.length === 0 ? (
+                <>
+                  <h3 className="text-xl font-display font-semibold text-foreground mb-2">
+                    No Devices Analyzed Yet
+                  </h3>
+                  <p className="text-muted-foreground max-w-md mx-auto mb-4">
+                    Run a full scan to discover devices on your network before using the AI Analyst.
+                  </p>
+                  <a
+                    href="/scan-engine"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
+                  >
+                    Go to Scan Engine →
+                  </a>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-xl font-display font-semibold text-foreground mb-2">
+                    AI Analysis Ready
+                  </h3>
+                  <p className="text-muted-foreground max-w-md mx-auto">
+                    Select a device from the list to generate an AI-powered security analysis with threat predictions and recommendations.
+                  </p>
+                </>
+              )}
             </div>
           )}
 
