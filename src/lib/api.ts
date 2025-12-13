@@ -78,6 +78,16 @@ export const aiAPI = {
   analyzeNetwork: () => api.post('/ai/analyze-network'),
 };
 
+// Pentest API endpoints
+export const pentestAPI = {
+  run: () => api.post('/pentest/run'),
+  getReports: (limit: number = 20) => api.get('/pentest/reports', { params: { limit } }),
+  getReport: (id: string) => api.get(`/pentest/reports/${id}`),
+  getRemediations: (reportId: string) => api.get(`/pentest/remediations/${reportId}`),
+  applyRemediation: (id: string) => api.post(`/pentest/remediate/${id}`),
+  rejectRemediation: (id: string, reason?: string) => api.post(`/pentest/remediate/${id}/reject`, { reason }),
+};
+
 // Network API endpoints
 export const networkAPI = {
   getTopology: () => api.get('/network/topology'),
@@ -132,6 +142,7 @@ export const credentialsAPI = {
 export const securityAPI = {
   getStatus: () => api.get('/security/status'),
   updatePolicy: (policy: any) => api.put('/security/policy', policy),
+  getScore: () => api.get('/scan/security/score'),
 };
 
 // Quarantine API endpoints

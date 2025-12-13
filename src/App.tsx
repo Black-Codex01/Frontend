@@ -11,6 +11,7 @@ import ScanEngine from "./pages/ScanEngine";
 import AIReport from "./pages/AIReport";
 import Quarantine from "./pages/Quarantine";
 import AdminCenter from "./pages/AdminCenter";
+import PentestReports from "./pages/PentestReports";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -44,6 +45,7 @@ const App = () => {
             <Route path="/ai-report" element={<AIReport />} />
             <Route path="/quarantine" element={<Quarantine />} />
             <Route path="/admin-center" element={<AdminCenter />} />
+            <Route path="/pentest" element={<PentestReports />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

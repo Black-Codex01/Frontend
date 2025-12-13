@@ -37,11 +37,11 @@ export const StatCard = ({
   return (
     <div
       className={cn(
-        "glass-panel p-5 transition-all duration-300 group",
+        "glass-panel p-5 transition-all duration-300 group h-full flex flex-col justify-between",
         variantStyles[variant]
       )}
     >
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between mb-2">
         <div className="space-y-2">
           <p className="text-xs uppercase tracking-wider text-muted-foreground">
             {title}
@@ -49,25 +49,6 @@ export const StatCard = ({
           <p className="text-3xl font-display font-bold text-foreground">
             {value}
           </p>
-          {subtitle && (
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
-          )}
-          {trend && trendValue && (
-            <div className="flex items-center gap-1 text-xs">
-              <span
-                className={cn(
-                  trend === "up" && "text-success",
-                  trend === "down" && "text-destructive",
-                  trend === "neutral" && "text-muted-foreground"
-                )}
-              >
-                {trend === "up" && "↑"}
-                {trend === "down" && "↓"}
-                {trend === "neutral" && "→"}
-                {trendValue}
-              </span>
-            </div>
-          )}
         </div>
         <div
           className={cn(
@@ -77,6 +58,28 @@ export const StatCard = ({
         >
           <Icon className="w-6 h-6" />
         </div>
+      </div>
+
+      <div>
+        {subtitle && (
+          <p className="text-sm text-muted-foreground mb-1">{subtitle}</p>
+        )}
+        {trend && trendValue && (
+          <div className="flex items-center gap-1 text-xs">
+            <span
+              className={cn(
+                trend === "up" && "text-success",
+                trend === "down" && "text-destructive",
+                trend === "neutral" && "text-muted-foreground"
+              )}
+            >
+              {trend === "up" && "↑"}
+              {trend === "down" && "↓"}
+              {trend === "neutral" && "→"}
+              {trendValue}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

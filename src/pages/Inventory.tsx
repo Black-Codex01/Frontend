@@ -11,10 +11,12 @@ interface Device {
   ip: string;
   mac: string;
   vendor: string;
+  manufacturer: string;
   os: string;
   risk_level: number;
+  risk_score: number;
   last_seen: string;
-  status: "active" | "inactive" | "quarantined";
+  status: "active" | "inactive" | "quarantined" | "online" | "offline";
 }
 
 const Inventory = () => {
@@ -137,10 +139,10 @@ const Inventory = () => {
                   { key: "name", label: "Device Name" },
                   { key: "type", label: "Type" },
                   { key: "ip", label: "IP Address" },
-                  { key: "vendor", label: "Vendor" },
+                  { key: "manufacturer", label: "Network Provider" },
                   { key: "os", label: "OS" },
-                  { key: "riskScore", label: "Risk Score" },
-                  { key: "lastSeen", label: "Last Seen" },
+                  { key: "risk_score", label: "Risk Score" },
+                  { key: "last_seen", label: "Last Seen" },
                   { key: "status", label: "Status" },
                 ].map((col) => (
                   <th
@@ -166,17 +168,17 @@ const Inventory = () => {
                   <td className="px-4 py-3 font-medium text-foreground">{device.name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{device.type}</td>
                   <td className="px-4 py-3 font-mono text-sm text-secondary">{device.ip}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{device.vendor}</td>
-                  <td className="px-4 py-3 text-muted-foreground text-sm">{device.os}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{device.manufacturer || device.vendor || 'Unknown'}</td>
+                  <td className="px-4 py-3 text-muted-foreground text-sm">{device.os || '-'}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
                         <div
-                          className={cn("h-full transition-all", getRiskBarColor(device.risk_level))}
-                          style={{ width: `${device.risk_level}%` }}
+                          className={cn("h-full transition-all", getRiskBarColor(device.risk_score || device.risk_level || 0))}
+                          style={{ width: `${device.risk_score || device.risk_level || 0}%` }}
                         />
                       </div>
-                      <span className="text-xs font-mono">{device.risk_level}</span>
+                      <span className="text-xs font-mono">{device.risk_score || device.risk_level || 0}</span>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-sm">{device.last_seen}</td>
