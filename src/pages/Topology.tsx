@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Server, Router, Monitor, Smartphone, Printer, Database, Shield, Loader2 } from "lucide-react";
 import { networkAPI } from "@/lib/api";
+import { useSocket } from "@/lib/socket";
 
 interface NetworkNode {
   id: string;
@@ -21,48 +22,91 @@ const Topology = () => {
   const [loading, setLoading] = useState(true);
   const [selectedNode, setSelectedNode] = useState<NetworkNode | null>(null);
   const [riskFilter, setRiskFilter] = useState<string>("all");
+  const socket = useSocket();
 
+  const fetchTopology = async () => {
+    try {
+      const { data } = await networkAPI.getTopology();
+      // Backend returns: { nodes: { id, type, data: {...}, position: {x,y} }[], edges: {source, target}[] }
+
+      const backendNodes = data.nodes || [];
+      const backendEdges = data.edges || [];
+
+      // Map edges to adjacency
+      const connectionsMap: Record<string, string[]> = {};
+      backendEdges.forEach((edge: any) => {
+        if (!connectionsMap[edge.source]) connectionsMap[edge.source] = [];
+        connectionsMap[edge.source].push(edge.target);
+      });
+
+      // Transform nodes
+      const transformedNodes: NetworkNode[] = backendNodes.map((n: any) => ({
+        id: n.id,
+        name: n.data.label || n.id,
+        type: (n.data.deviceType || n.type || 'server').toLowerCase(),
+        risk: (n.data.riskLevel || 'low').toLowerCase(),
+        ip: n.data.ip || '0.0.0.0',
+        status: (n.data.status || 'offline').toLowerCase(),
+        // Convert absolute positions (centered at 400,300) to percentage (0-100)
+        // Assuming 800x600 canvas. 
+        x: (n.position.x / 800) * 100,
+        y: (n.position.y / 600) * 100,
+        connections: connectionsMap[n.id] || []
+      }));
+
+      setNodes(transformedNodes);
+    } catch (error) {
+      console.error("Failed to fetch topology:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Initial load
   useEffect(() => {
-    const fetchTopology = async () => {
-      try {
-        const { data } = await networkAPI.getTopology();
-        // Backend returns: { nodes: { id, type, data: {...}, position: {x,y} }[], edges: {source, target}[] }
-
-        const backendNodes = data.nodes || [];
-        const backendEdges = data.edges || [];
-
-        // Map edges to adjacency
-        const connectionsMap: Record<string, string[]> = {};
-        backendEdges.forEach((edge: any) => {
-          if (!connectionsMap[edge.source]) connectionsMap[edge.source] = [];
-          connectionsMap[edge.source].push(edge.target);
-        });
-
-        // Transform nodes
-        const transformedNodes: NetworkNode[] = backendNodes.map((n: any) => ({
-          id: n.id,
-          name: n.data.label || n.id,
-          type: (n.data.deviceType || n.type || 'server').toLowerCase(),
-          risk: (n.data.riskLevel || 'low').toLowerCase(),
-          ip: n.data.ip || '0.0.0.0',
-          status: (n.data.status || 'offline').toLowerCase(),
-          // Convert absolute positions (centered at 400,300) to percentage (0-100)
-          // Assuming 800x600 canvas. 
-          x: (n.position.x / 800) * 100,
-          y: (n.position.y / 600) * 100,
-          connections: connectionsMap[n.id] || []
-        }));
-
-        setNodes(transformedNodes);
-      } catch (error) {
-        console.error("Failed to fetch topology:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchTopology();
   }, []);
+
+  // Real-time updates via WebSocket
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleScanComplete = () => {
+      console.log('Scan completed - refreshing topology...');
+      fetchTopology();
+    };
+
+    const handleDeviceUpdate = (data: any) => {
+      console.log('Device updated - refreshing topology...', data);
+      fetchTopology();
+    };
+
+    const handleNewDevice = (data: any) => {
+      console.log('New device discovered - refreshing topology...', data);
+      fetchTopology();
+    };
+
+    // Listen for scan completion
+    socket.on('scan_complete', handleScanComplete);
+    
+    // Listen for device updates
+    socket.on('device_updated', handleDeviceUpdate);
+    socket.on('device_connected', handleNewDevice);
+    
+    // Listen for generic devices channel updates
+    socket.on('devices', (data: any) => {
+      if (data.event === 'new_device' || data.event === 'device_updated') {
+        fetchTopology();
+      }
+    });
+
+    return () => {
+      socket.off('scan_complete', handleScanComplete);
+      socket.off('device_updated', handleDeviceUpdate);
+      socket.off('device_connected', handleNewDevice);
+      socket.off('devices');
+    };
+  }, [socket]);
 
   const getNodeIcon = (type: string) => {
     const icons: Record<string, any> = {

@@ -32,42 +32,34 @@ const ScanEngine = () => {
 
   const socket = useSocket();
 
-  // Load initial scan status on mount
+  // Load initial scan status on mount - ONLY if a scan is actively running
+  // Otherwise, start fresh with zeros so user sees clean state before scanning
   useEffect(() => {
     const loadScanStatus = async () => {
       try {
         const { data } = await scanAPI.getStatus();
+        // Only restore state if scan is CURRENTLY running
+        // For completed/failed/idle scans, show fresh zeros
         if (data.status === 'running') {
           setIsScanning(true);
           setScanProgress(data.progress || 0);
           setScanPhase(data.message || "Scanning...");
           setCurrentScanId(data.id);
-        } else if (data.status === 'completed') {
-          setScanProgress(100);
-          setScanPhase("Scan complete");
-          if (data.result) {
-            // Check if result has nested summary (new format) or is the summary itself (old format)
-            const summary = data.result.summary || data.result;
-            const vulns = data.result.vulnerabilities || (data.results && data.results.vulnerabilities) || [];
-
+          // Also restore stats if available
+          if (data.devicesScanned || data.portsChecked || data.vulnsFound) {
             setScanStats({
-              devicesScanned: summary.total || data.devices_scanned || 0,
-              vulnerabilitiesFound: (summary.critical || 0) + (summary.high || 0) + (summary.medium || 0) + (summary.low || 0),
-              portsChecked: summary.portsChecked || ((summary.total || 0) * 10),
-              estimatedTimeLeft: "0:00"
+              devicesScanned: data.devicesScanned || 0,
+              vulnerabilitiesFound: data.vulnsFound || 0,
+              portsChecked: data.portsChecked || 0,
+              estimatedTimeLeft: data.timeLeft || "0:00"
             });
-
-            // Load vulnerabilities
-            if (vulns.length > 0) {
-              setVulnerabilities(vulns);
-            }
           }
-        } else if (data.status === 'failed') {
-          setScanProgress(0);
-          setScanPhase(data.message || "Scan failed");
         }
+        // For completed/failed/idle - keep default zeros, show "Idle" or "Ready to scan"
+        // User must click "Start Scan" to begin fresh
       } catch (error) {
         console.error('Failed to load scan status:', error);
+        // On error, just show fresh state
       }
     };
 
@@ -86,6 +78,7 @@ const ScanEngine = () => {
       vulnsFound?: number;
       timeLeft?: string;
     }) => {
+      console.log('[SCAN PROGRESS]', { progress: data.progress, devicesScanned: data.devicesScanned, portsChecked: data.portsChecked, vulnsFound: data.vulnsFound });
       setScanProgress(data.progress);
       setScanPhase(data.message);
       // Update stats in real-time
@@ -109,6 +102,7 @@ const ScanEngine = () => {
         safe?: number;
         vulnerabilities?: Vulnerability[];
         summary?: any;
+        portsChecked?: number;
       },
       vulnerabilities?: Vulnerability[]
     }) => {
@@ -117,16 +111,24 @@ const ScanEngine = () => {
         setIsScanning(false);
         setScanProgress(100);
 
-        // Extract vulnerabilities
+        // Extract vulnerabilities from either location
         const vulns = data.vulnerabilities || (data.result && data.result.vulnerabilities) || [];
-        setScanPhase(`Scan complete (${vulns.length} items)`);
+        setScanPhase(`Scan complete (${vulns.length} vulnerabilities)`);
 
+        // Backend sends summary as 'result' directly OR nested as 'result.summary'
+        // Handle both formats
         if (data.result) {
           const summary = data.result.summary || data.result;
+          const devicesCount = summary.total || summary.online || 0;
+          const vulnsCount = (summary.critical || 0) + (summary.high || 0) + (summary.medium || 0) + (summary.low || 0);
+          const portsCount = summary.portsChecked || (devicesCount * 10);
+
+          console.log("Setting stats:", { devicesCount, vulnsCount, portsCount });
+
           setScanStats({
-            devicesScanned: summary.total || 0,
-            vulnerabilitiesFound: (summary.critical || 0) + (summary.high || 0) + (summary.medium || 0) + (summary.low || 0),
-            portsChecked: (summary.portsChecked) || ((summary.total || 0) * 10), // Use fallback if needed
+            devicesScanned: devicesCount,
+            vulnerabilitiesFound: vulnsCount || vulns.length,
+            portsChecked: portsCount,
             estimatedTimeLeft: "0:00"
           });
         }
@@ -153,16 +155,48 @@ const ScanEngine = () => {
       setCurrentScanId(null);
     };
 
+    // REAL-TIME: Handle vulnerability found during scan
+    const handleVulnerabilityFound = (data: {
+      vulnerability: Vulnerability;
+      totalVulns: number;
+    }) => {
+      console.log('[REAL-TIME] Vulnerability found:', data.vulnerability);
+      setVulnerabilities(prev => {
+        // Avoid duplicates
+        if (prev.some(v => v.id === data.vulnerability.id)) return prev;
+        return [...prev, data.vulnerability];
+      });
+      setScanStats(prev => ({
+        ...prev,
+        vulnerabilitiesFound: data.totalVulns
+      }));
+    };
+
     socket.on('scan_progress', handleScanProgress);
     socket.on('scan_complete', handleScanComplete);
     socket.on('scan_failed', handleScanFailed);
     socket.on('scan_cancelled', handleScanCancelled);
+    socket.on('vulnerability_found', handleVulnerabilityFound);
+
+    // Also listen to 'scan' channel for channel-based messages
+    const handleScanChannel = (data: any) => {
+      if (data.type === 'scan_progress') {
+        handleScanProgress(data);
+      } else if (data.type === 'scan_complete') {
+        handleScanComplete(data);
+      } else if (data.type === 'vulnerability_found' && data.vulnerability) {
+        handleVulnerabilityFound(data);
+      }
+    };
+    socket.on('scan', handleScanChannel);
 
     return () => {
       socket.off('scan_progress', handleScanProgress);
       socket.off('scan_complete', handleScanComplete);
       socket.off('scan_failed', handleScanFailed);
       socket.off('scan_cancelled', handleScanCancelled);
+      socket.off('vulnerability_found', handleVulnerabilityFound);
+      socket.off('scan', handleScanChannel);
     };
   }, [socket]);
 
@@ -171,6 +205,13 @@ const ScanEngine = () => {
       setIsScanning(true);
       setScanProgress(0);
       setVulnerabilities([]);
+      // Reset all stats to zero for fresh scan
+      setScanStats({
+        devicesScanned: 0,
+        vulnerabilitiesFound: 0,
+        portsChecked: 0,
+        estimatedTimeLeft: "0:00"
+      });
       setScanPhase("Initializing scan engine...");
 
       const { data } = await scanAPI.startScan({ type: 'full' });
@@ -216,6 +257,14 @@ const ScanEngine = () => {
     setScanProgress(0);
     setVulnerabilities([]);
     setScanPhase("Idle");
+    // Reset all stats to zero
+    setScanStats({
+      devicesScanned: 0,
+      vulnerabilitiesFound: 0,
+      portsChecked: 0,
+      estimatedTimeLeft: "0:00"
+    });
+    setCurrentScanId(null);
   };
 
   const getSeverityStyles = (severity: Vulnerability["severity"]) => {
