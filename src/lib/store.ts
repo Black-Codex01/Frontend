@@ -44,8 +44,10 @@ export const useAlertStore = create((set) => ({
   fetchAlerts: async () => {
     try {
       const { data } = await alertAPI.getAll();
-      const unreadCount = data.filter((a: any) => !a.acknowledged).length;
-      set({ alerts: data, unreadCount });
+      // API returns object with alerts array and pagination
+      const alerts = data.alerts || [];
+      const unreadCount = alerts.filter((a: any) => !a.acknowledged).length;
+      set({ alerts: alerts, unreadCount });
     } catch (error) {
       console.error('Failed to fetch alerts:', error);
     }

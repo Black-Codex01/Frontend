@@ -13,6 +13,7 @@ import Quarantine from "./pages/Quarantine";
 import AdminCenter from "./pages/AdminCenter";
 import PentestReports from "./pages/PentestReports";
 import NotFound from "./pages/NotFound";
+import AIBot from "./components/AIBot/AIBot";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,7 @@ const App = () => {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
+        <AIBot />
       </TooltipProvider>
     </QueryClientProvider>
   );

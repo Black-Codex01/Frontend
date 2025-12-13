@@ -325,71 +325,75 @@ const AIBot = () => {
 
     const colors = getEmotionColors();
 
-    // Futuristic Robot SVG - Compact
+    // 2D Mascot Character SVG
     const BotSVG = ({ size = 60 }: { size?: number }) => (
-        <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="50" cy="50" r="46" stroke={colors.primary} strokeWidth="1" opacity="0.25" />
-            <circle cx="50" cy="50" r="40" fill="url(#bg-gradient)" />
+        <svg width={size} height={size} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="bot-character-svg">
+            <defs>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+            </defs>
 
-            {/* Robot head */}
-            <rect x="30" y="28" width="40" height="34" rx="7" fill="url(#head-gradient)" stroke={colors.primary} strokeWidth="1.2" />
+            {/* Hover/Float Group */}
+            <g className="character-float-group">
+                {/* Body Shadow */}
+                <ellipse cx="50" cy="85" rx="20" ry="5" fill="#000" opacity="0.3" className="character-shadow" />
 
-            {/* Antenna */}
-            <line x1="50" y1="28" x2="50" y2="18" stroke={colors.primary} strokeWidth="2" strokeLinecap="round" />
-            <circle cx="50" cy="14" r="3.5" fill={colors.primary}>
-                <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite" />
-            </circle>
+                {/* Main Body */}
+                <rect x="30" y="30" width="40" height="40" rx="10" fill="#2D3748" stroke={colors.primary} strokeWidth="2" />
+                <rect x="30" y="30" width="40" height="36" rx="10" fill="url(#body-gradient)" opacity="0.8" />
 
-            {/* Eyes */}
-            <ellipse cx="40" cy="42" rx="5" ry="6" fill="#0a0f1a" />
-            <ellipse cx="60" cy="42" rx="5" ry="6" fill="#0a0f1a" />
-            <ellipse cx="40" cy="42" rx="3.5" ry="4.5" fill={colors.eye}>
-                <animate attributeName="opacity" values="1;0.6;1" dur="1.5s" repeatCount="indefinite" />
-            </ellipse>
-            <ellipse cx="60" cy="42" rx="3.5" ry="4.5" fill={colors.eye}>
-                <animate attributeName="opacity" values="1;0.6;1" dur="1.5s" repeatCount="indefinite" />
-            </ellipse>
-            <circle cx="38.5" cy="40.5" r="1.2" fill="white" opacity="0.8" />
-            <circle cx="58.5" cy="40.5" r="1.2" fill="white" opacity="0.8" />
+                {/* Screen/Face Area */}
+                <rect x="35" y="38" width="30" height="22" rx="4" fill="#000" />
 
-            {/* Mouth */}
-            {emotion === 'happy' && (
-                <path d="M42 52 Q50 58 58 52" stroke={colors.primary} strokeWidth="1.8" strokeLinecap="round" fill="none" />
-            )}
-            {emotion === 'neutral' && (
-                <line x1="42" y1="53" x2="58" y2="53" stroke={colors.primary} strokeWidth="1.8" strokeLinecap="round" />
-            )}
-            {emotion === 'alert' && (
-                <path d="M42 55 Q50 51 58 55" stroke={colors.primary} strokeWidth="1.8" strokeLinecap="round" fill="none" />
-            )}
-            {emotion === 'critical' && (
-                <path d="M42 56 Q50 50 58 56" stroke={colors.primary} strokeWidth="1.8" strokeLinecap="round" fill="none" />
-            )}
+                {/* Eyes - Dynamic based on emotion */}
+                <g className={`eyes-container ${emotion}`}>
+                    {emotion === 'happy' && (
+                        <>
+                            <path d="M40 48 Q44 44 48 48" stroke={colors.primary} strokeWidth="2.5" strokeLinecap="round" fill="none" />
+                            <path d="M52 48 Q56 44 60 48" stroke={colors.primary} strokeWidth="2.5" strokeLinecap="round" fill="none" />
+                        </>
+                    )}
+                    {emotion === 'neutral' && (
+                        <>
+                            <circle cx="42" cy="48" r="3" fill={colors.eye} className="eye-blink" />
+                            <circle cx="58" cy="48" r="3" fill={colors.eye} className="eye-blink" />
+                        </>
+                    )}
+                    {emotion === 'alert' && (
+                        <>
+                            <circle cx="42" cy="48" r="4" fill={colors.primary} />
+                            <circle cx="58" cy="48" r="4" fill={colors.primary} />
+                            <line x1="38" y1="42" x2="46" y2="44" stroke={colors.primary} strokeWidth="1" />
+                            <line x1="62" y1="42" x2="54" y2="44" stroke={colors.primary} strokeWidth="1" />
+                        </>
+                    )}
+                    {emotion === 'critical' && (
+                        <>
+                            <path d="M38 46 L46 50" stroke={colors.primary} strokeWidth="2" strokeLinecap="round" />
+                            <path d="M38 50 L46 46" stroke={colors.primary} strokeWidth="2" strokeLinecap="round" />
+                            <path d="M54 46 L62 50" stroke={colors.primary} strokeWidth="2" strokeLinecap="round" />
+                            <path d="M54 50 L62 46" stroke={colors.primary} strokeWidth="2" strokeLinecap="round" />
+                        </>
+                    )}
+                </g>
 
-            {/* Side panels */}
-            <rect x="23" y="38" width="5" height="14" rx="2.5" fill="url(#panel-gradient)" stroke={colors.primary} strokeWidth="0.4" />
-            <rect x="72" y="38" width="5" height="14" rx="2.5" fill="url(#panel-gradient)" stroke={colors.primary} strokeWidth="0.4" />
+                {/* Antenna */}
+                <line x1="50" y1="30" x2="50" y2="20" stroke={colors.primary} strokeWidth="2" />
+                <circle cx="50" cy="18" r="3" fill={colors.primary}>
+                    <animate attributeName="opacity" values="1;0.4;1" dur={hasNewAlerts ? "0.5s" : "2s"} repeatCount="indefinite" />
+                </circle>
 
-            {/* Body */}
-            <path d="M38 62 L42 70 L58 70 L62 62" stroke={colors.primary} strokeWidth="1.2" strokeLinecap="round" fill="url(#body-gradient)" />
+                {/* Headphones/Ears */}
+                <rect x="26" y="42" width="4" height="16" rx="2" fill={colors.secondary} />
+                <rect x="70" y="42" width="4" height="16" rx="2" fill={colors.secondary} />
+            </g>
 
             <defs>
-                <radialGradient id="bg-gradient" cx="50%" cy="30%" r="70%">
-                    <stop offset="0%" stopColor="#1a2535" />
-                    <stop offset="100%" stopColor="#0a0f1a" />
-                </radialGradient>
-                <linearGradient id="head-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#2a3a4a" />
-                    <stop offset="50%" stopColor="#1a2535" />
-                    <stop offset="100%" stopColor="#0f1520" />
-                </linearGradient>
-                <linearGradient id="panel-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#1a2535" />
-                    <stop offset="100%" stopColor="#2a3a4a" />
-                </linearGradient>
-                <linearGradient id="body-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#1a2535" />
-                    <stop offset="100%" stopColor="#0a0f1a" />
+                <linearGradient id="body-gradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#4A5568" />
+                    <stop offset="100%" stopColor="#2D3748" />
                 </linearGradient>
             </defs>
         </svg>
