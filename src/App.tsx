@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,17 +15,27 @@ import AdminCenter from "./pages/AdminCenter";
 import PentestReports from "./pages/PentestReports";
 import NotFound from "./pages/NotFound";
 import AIBot from "./components/AIBot/AIBot";
-
-const queryClient = new QueryClient();
-
-import { useEffect } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { connectSocket, disconnectSocket } from "@/lib/socket";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const App = () => {
   useEffect(() => {
     // Initialize WebSocket connection
     // Passing a dummy token since dev mode bypasses strict auth
-    connectSocket("dev-token");
+    try {
+      connectSocket("dev-token");
+    } catch (error) {
+      console.warn("Failed to connect WebSocket:", error);
+    }
 
     return () => {
       disconnectSocket();
@@ -32,27 +43,29 @@ const App = () => {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/topology" element={<Topology />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/intruder-feed" element={<IntruderFeed />} />
-            <Route path="/scan-engine" element={<ScanEngine />} />
-            <Route path="/ai-report" element={<AIReport />} />
-            <Route path="/quarantine" element={<Quarantine />} />
-            <Route path="/admin-center" element={<AdminCenter />} />
-            <Route path="/pentest" element={<PentestReports />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-        <AIBot />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/topology" element={<Topology />} />
+              <Route path="/inventory" element={<Inventory />} />
+              <Route path="/intruder-feed" element={<IntruderFeed />} />
+              <Route path="/scan-engine" element={<ScanEngine />} />
+              <Route path="/ai-report" element={<AIReport />} />
+              <Route path="/quarantine" element={<Quarantine />} />
+              <Route path="/admin-center" element={<AdminCenter />} />
+              <Route path="/pentest" element={<PentestReports />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+          <AIBot />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 };
 

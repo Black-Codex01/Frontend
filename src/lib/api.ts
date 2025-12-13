@@ -18,6 +18,25 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Interceptor for handling errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Handle network errors (backend not reachable)
+    if (error.code === 'ECONNREFUSED' || error.message === 'Network Error') {
+      console.error('❌ Cannot connect to backend at', API_URL);
+      console.error('Make sure the backend server is running on port 3001');
+      return Promise.reject(new Error('Backend server is not reachable. Please check if it is running.'));
+    }
+    
+    // Don't log 401 errors as they're expected when not authenticated
+    if (error.response?.status !== 401) {
+      console.error('API Error:', error.message, error.response?.status);
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Device API endpoints
 export const deviceAPI = {
   getAll: () => api.get('/devices'),

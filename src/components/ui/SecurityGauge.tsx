@@ -7,14 +7,16 @@ interface SecurityGaugeProps {
 }
 
 export const SecurityGauge = ({ score, size = 200, label = "Security Score" }: SecurityGaugeProps) => {
+  // Ensure score is a valid number between 0 and 100
+  const validScore = Math.max(0, Math.min(100, Number(score) || 0));
   const [animatedScore, setAnimatedScore] = useState(0);
   
   useEffect(() => {
     const timer = setTimeout(() => {
-      setAnimatedScore(score);
+      setAnimatedScore(validScore);
     }, 300);
     return () => clearTimeout(timer);
-  }, [score]);
+  }, [validScore]);
 
   const strokeWidth = 12;
   const radius = (size - strokeWidth) / 2;
@@ -84,7 +86,7 @@ export const SecurityGauge = ({ score, size = 200, label = "Security Score" }: S
           className="text-5xl font-display font-bold neon-text"
           style={{ color: getScoreColor() }}
         >
-          {Math.round(animatedScore)}
+          {isNaN(animatedScore) ? 0 : Math.round(animatedScore)}
         </span>
         <span className="text-sm text-muted-foreground uppercase tracking-widest mt-1">
           {label}

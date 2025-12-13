@@ -67,12 +67,46 @@ const Index = () => {
         const statsRes = await fetch('http://localhost:3001/api/devices/stats/summary', { headers });
         if (statsRes.ok) {
           const statsData = await statsRes.json();
+          console.log('Stats data received:', statsData);
+          
+          // If securityScore is not in the response, try fetching from security endpoint
+          let securityScore = statsData.securityScore;
+          if (securityScore === undefined || securityScore === null) {
+            try {
+              const securityRes = await fetch('http://localhost:3001/api/security/score', { headers });
+              if (securityRes.ok) {
+                const securityData = await securityRes.json();
+                securityScore = securityData.score ?? 100;
+              }
+            } catch (e) {
+              console.warn('Failed to fetch security score from security endpoint:', e);
+            }
+          }
+          
           setStats({
-            securityScore: statsData.securityScore ?? 100,
+            securityScore: securityScore ?? 100,
             criticalAlerts: statsData.criticalAlerts ?? 0,
             totalThreats: statsData.totalThreats ?? 0,
             totalVulnerabilities: statsData.totalVulnerabilities ?? 0
           });
+        } else {
+          console.error('Failed to fetch stats:', statsRes.status, statsRes.statusText);
+          const errorText = await statsRes.text();
+          console.error('Error response:', errorText);
+          
+          // Try to fetch security score from alternative endpoint
+          try {
+            const securityRes = await fetch('http://localhost:3001/api/security/score', { headers });
+            if (securityRes.ok) {
+              const securityData = await securityRes.json();
+              setStats(prev => ({
+                ...prev,
+                securityScore: securityData.score ?? 100
+              }));
+            }
+          } catch (e) {
+            console.warn('Failed to fetch security score:', e);
+          }
         }
 
         // 3. Fetch Alerts (for real-time updates)
@@ -119,7 +153,7 @@ const Index = () => {
             </div>
 
             <div className="flex-shrink-0">
-              <SecurityGauge score={stats.securityScore} size={220} />
+              <SecurityGauge score={stats.securityScore || 100} size={220} />
             </div>
           </div>
         </div>
