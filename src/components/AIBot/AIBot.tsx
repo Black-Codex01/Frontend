@@ -267,16 +267,91 @@ const AIBot = () => {
                 setMessages(prev => [...prev, cancelMsg]);
             }
             else if (lowerMsg.includes('security status') || lowerMsg.includes('status')) {
-                // Provide live security status
-                await fetchSecurityData();
-                const statusMsg: Message = {
-                    id: (Date.now() + 1).toString(),
-                    content: `📊 **Current Security Status:**\n• Score: ${securityData.score}/100\n• Active Alerts: ${securityData.alerts}\n• Critical Issues: ${securityData.criticalVulns}\n\nYour network is ${securityData.score < 50 ? 'secure' : 'at risk'}. Would you like detailed analysis?`,
-                    sender: 'bot',
-                    timestamp: new Date(),
-                    suggestions: ['Run Scan', 'View Alerts', 'Get Recommendations']
-                };
-                setMessages(prev => [...prev, statusMsg]);
+                // Fetch fresh security data first
+                try {
+                    const [scoreRes, alertsRes, threatsRes] = await Promise.allSettled([
+                        securityAPI.getScore(),
+                        alertAPI.getAll(),
+                        threatAPI.getStats()
+                    ]);
+
+                    const freshScore = scoreRes.status === 'fulfilled' ? (scoreRes.value.data?.score ?? 50) : securityData.score;
+                    const freshAlerts = alertsRes.status === 'fulfilled'
+                        ? (Array.isArray(alertsRes.value.data) ? alertsRes.value.data.length : alertsRes.value.data?.length ?? 0)
+                        : securityData.alerts;
+                    const freshCritical = threatsRes.status === 'fulfilled' ? (threatsRes.value.data?.critical ?? 0) : securityData.criticalVulns;
+
+                    // Update state with fresh data
+                    setSecurityData({ score: freshScore, alerts: freshAlerts, criticalVulns: freshCritical, threats: freshAlerts });
+
+                    // Determine network state based on score (lower score = more secure)
+                    const networkState = freshScore >= 70 ? 'Critical 🔴'
+                        : freshScore >= 50 ? 'At Risk 🟠'
+                            : freshScore >= 30 ? 'Moderate 🟡'
+                                : 'Stable 🟢';
+
+                    const statusMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        content: `📊 **Current Security Status:**\n\n🛡️ **Security Score:** ${freshScore}/100\n📡 **Network State:** ${networkState}\n🚨 **Active Alerts:** ${freshAlerts}\n⚠️ **Critical Issues:** ${freshCritical}\n\n${freshScore >= 50 ? '⚠️ Your network needs attention. Consider running a full scan.' : '✅ Your network appears stable. Continue monitoring.'}`,
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Run Scan', 'View Threats', 'Get Tips']
+                    };
+                    setMessages(prev => [...prev, statusMsg]);
+                } catch {
+                    const statusMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        content: `📊 **Security Status (Cached):**\n• Score: ${securityData.score}/100\n• Active Alerts: ${securityData.alerts}\n• Critical Issues: ${securityData.criticalVulns}`,
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Run Scan', 'View Threats']
+                    };
+                    setMessages(prev => [...prev, statusMsg]);
+                }
+            } else if (lowerMsg.includes('view threat') || lowerMsg.includes('threats') || lowerMsg.includes('view alert') || lowerMsg.includes('alerts')) {
+                // View Threats - fetch real-time alert data
+                try {
+                    const { data: alertsData } = await alertAPI.getAll();
+                    const alertsList = Array.isArray(alertsData) ? alertsData : alertsData?.alerts || [];
+
+                    if (alertsList.length === 0) {
+                        const noThreatsMsg: Message = {
+                            id: (Date.now() + 1).toString(),
+                            content: '✅ **No Active Threats**\n\nYour network currently has no active alerts. Keep monitoring with regular scans.',
+                            sender: 'bot',
+                            timestamp: new Date(),
+                            suggestions: ['Run Scan', 'Security Status']
+                        };
+                        setMessages(prev => [...prev, noThreatsMsg]);
+                    } else {
+                        // Show top threats with real data
+                        const threatSummary = alertsList.slice(0, 5).map((a: any) =>
+                            `• [${(a.severity || 'UNKNOWN').toUpperCase()}] ${a.title || a.message || 'Alert'} - Target: ${a.target_ip || a.device_ip || 'N/A'} (${a.acknowledged ? 'Resolved' : 'Active'})`
+                        ).join('\n');
+
+                        const criticalCount = alertsList.filter((a: any) => a.severity === 'critical').length;
+                        const highCount = alertsList.filter((a: any) => a.severity === 'high').length;
+                        const activeCount = alertsList.filter((a: any) => !a.acknowledged).length;
+
+                        const threatsMsg: Message = {
+                            id: (Date.now() + 1).toString(),
+                            content: `🚨 **Active Threats (${activeCount} active, ${alertsList.length} total):**\n\n📊 **Severity Breakdown:**\n• Critical: ${criticalCount}\n• High: ${highCount}\n\n**Recent Alerts:**\n${threatSummary}\n\n${criticalCount > 0 ? '⚠️ Critical issues require immediate attention!' : ''}`,
+                            sender: 'bot',
+                            timestamp: new Date(),
+                            suggestions: ['Run Scan', 'Get Tips', 'Security Status']
+                        };
+                        setMessages(prev => [...prev, threatsMsg]);
+                    }
+                } catch {
+                    const errorMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        content: "Couldn't fetch threat data. Please check the Intruder Feed page for real-time alerts.",
+                        sender: 'bot',
+                        timestamp: new Date(),
+                        suggestions: ['Security Status', 'Run Scan']
+                    };
+                    setMessages(prev => [...prev, errorMsg]);
+                }
             } else if (lowerMsg.includes('analyze') || lowerMsg.includes('network scan')) {
                 // Trigger network analysis
                 try {
@@ -313,12 +388,29 @@ const AIBot = () => {
                     };
                     setMessages(prev => [...prev, recMsg]);
                 } catch {
-                    // Fallback recommendations
+                    // Context-aware fallback recommendations based on current security data
+                    let contextTips = '💡 **Security Tips Based on Your Network:**\n\n';
+
+                    if (securityData.criticalVulns > 0) {
+                        contextTips += `🚨 **Critical Alert:** You have ${securityData.criticalVulns} critical issue(s).\n• Address critical vulnerabilities immediately\n• Check the Intruder Feed for details\n• Consider isolating affected devices\n\n`;
+                    }
+
+                    if (securityData.score >= 70) {
+                        contextTips += '⚠️ **High Risk Network:**\n• Run a full network scan immediately\n• Review all open ports and close unnecessary ones\n• Update firmware on all IoT devices\n• Enable network segmentation if possible';
+                    } else if (securityData.score >= 50) {
+                        contextTips += '🟠 **Moderate Risk:**\n• Run regular scans (daily recommended)\n• Review recent alerts in Intruder Feed\n• Keep all device firmware updated\n• Monitor for unusual network traffic';
+                    } else if (securityData.score >= 30) {
+                        contextTips += '🟡 **Low-Moderate Risk:**\n• Continue weekly scans\n• Keep firmware updated\n• Review access controls regularly\n• Document your network devices';
+                    } else {
+                        contextTips += '🟢 **Good Standing:**\n• Maintain regular scan schedule\n• Keep firmware up to date\n• Monitor for new device connections\n• Review security policies periodically';
+                    }
+
                     const fallbackMsg: Message = {
                         id: (Date.now() + 1).toString(),
-                        content: "💡 **General Security Tips:**\n• Run regular network scans\n• Keep firmware updated\n• Close unnecessary open ports\n• Monitor for unusual traffic patterns",
+                        content: contextTips,
                         sender: 'bot',
-                        timestamp: new Date()
+                        timestamp: new Date(),
+                        suggestions: ['Run Scan', 'View Threats', 'Security Status']
                     };
                     setMessages(prev => [...prev, fallbackMsg]);
                 }

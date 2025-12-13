@@ -100,6 +100,8 @@ const IntruderFeed = () => {
   };
 
   const filteredAlerts = useMemo(() => {
+    // Safeguard: ensure alerts is an array
+    if (!Array.isArray(alerts)) return [];
     return alerts.filter((alert) => {
       const matchesSeverity = severityFilter === "all" || alert.severity === severityFilter;
       const matchesStatus = statusFilter === "all" || (alert.acknowledged ? "resolved" : "active") === statusFilter;
@@ -115,7 +117,8 @@ const IntruderFeed = () => {
       low: Info,
       info: Info,
     };
-    return icons[severity];
+    // Safeguard: return Info icon if severity is undefined or unknown
+    return icons[severity] || Info;
   };
 
   const getSeverityStyles = (severity: Alert["severity"]) => {
@@ -126,7 +129,8 @@ const IntruderFeed = () => {
       low: "bg-secondary/20 text-secondary border-secondary/50",
       info: "bg-muted text-muted-foreground border-border",
     };
-    return styles[severity];
+    // Safeguard: return info styles if severity is undefined or unknown
+    return styles[severity] || styles.info;
   };
 
   const getStatusStyles = (status: string) => {
@@ -139,6 +143,8 @@ const IntruderFeed = () => {
   };
 
   const severityCounts = useMemo(() => {
+    // Safeguard: ensure alerts is an array
+    if (!Array.isArray(alerts)) return { critical: 0, high: 0, medium: 0, low: 0 };
     return {
       critical: alerts.filter((a) => a.severity === "critical" && !a.acknowledged).length,
       high: alerts.filter((a) => a.severity === "high" && !a.acknowledged).length,
@@ -308,7 +314,7 @@ const IntruderFeed = () => {
           const Icon = getSeverityIcon(alert.severity);
           return (
             <div
-              key={alert.id}
+              key={alert.id || index}
               className={cn(
                 "glass-panel p-5 border-l-4 transition-all hover:translate-x-1 animate-fade-in",
                 getSeverityStyles(alert.severity)
@@ -317,13 +323,13 @@ const IntruderFeed = () => {
             >
               <div className="flex flex-wrap items-start gap-4">
                 <div className={cn("p-3 rounded-lg", getSeverityStyles(alert.severity))}>
-                  <Icon className="w-6 h-6" />
+                  {Icon && <Icon className="w-6 h-6" />}
                 </div>
 
                 <div className="flex-1 min-w-[200px]">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <h3 className="text-lg font-display font-semibold text-foreground">
-                      {alert.title}
+                      {alert.title || 'Unknown Alert'}
                     </h3>
                     <span className={cn(
                       "px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-full",
@@ -334,21 +340,21 @@ const IntruderFeed = () => {
                   </div>
 
                   <p className="text-sm text-muted-foreground mb-4">
-                    {alert.description}
+                    {alert.description || 'No description available'}
                   </p>
 
                   <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      <span>{alert.timestamp}</span>
+                      <span>{alert.timestamp || 'Unknown'}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Monitor className="w-3 h-3" />
-                      <span>{alert.source}</span>
+                      <span>{alert.source || 'Unknown'}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <MapPin className="w-3 h-3" />
-                      <span>{alert.location}</span>
+                      <span>{alert.location || 'Unknown'}</span>
                     </div>
                   </div>
                 </div>
@@ -356,11 +362,11 @@ const IntruderFeed = () => {
                 <div className="text-right text-xs space-y-1">
                   <div>
                     <span className="text-muted-foreground">Source: </span>
-                    <span className="font-mono text-destructive">{alert.source_ip}</span>
+                    <span className="font-mono text-destructive">{alert.source_ip || 'N/A'}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Target: </span>
-                    <span className="font-mono text-secondary">{alert.target_ip}</span>
+                    <span className="font-mono text-secondary">{alert.target_ip || 'N/A'}</span>
                   </div>
                 </div>
               </div>
