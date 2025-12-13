@@ -22,14 +22,14 @@ export const SecurityGauge = ({ score, size = 200, label = "Security Score" }: S
   const offset = circumference - (animatedScore / 100) * circumference;
 
   const getScoreColor = () => {
-    if (animatedScore >= 80) return "hsl(160, 100%, 50%)";
-    if (animatedScore >= 60) return "hsl(45, 100%, 50%)";
+    if (animatedScore >= 80) return "hsl(0, 100%, 50%)";
+    if (animatedScore >= 60) return "hsl(0, 100%, 45%)";
     return "hsl(0, 85%, 60%)";
   };
 
   const getGlowColor = () => {
-    if (animatedScore >= 80) return "hsl(160 100% 50% / 0.5)";
-    if (animatedScore >= 60) return "hsl(45 100% 50% / 0.5)";
+    if (animatedScore >= 80) return "hsl(0 100% 50% / 0.5)";
+    if (animatedScore >= 60) return "hsl(0 100% 45% / 0.5)";
     return "hsl(0 85% 60% / 0.5)";
   };
 

@@ -150,7 +150,7 @@
 .thinking-dot {
   width: 6px;
   height: 6px;
-  background: hsl(160, 100%, 50%);
+  background: hsl(0, 100%, 50%);
   border-radius: 50%;
   animation: thinking-dots 1.4s ease-in-out infinite;
 }
@@ -170,15 +170,15 @@
 
 /* Emotion Glow Effects */
 .ai-bot-happy {
-  filter: drop-shadow(0 0 8px hsl(160, 100%, 50%)) drop-shadow(0 0 16px hsl(160, 100%, 50%, 0.4));
+  filter: drop-shadow(0 0 8px hsl(0, 100%, 50%)) drop-shadow(0 0 16px hsl(0, 100%, 50%, 0.4));
 }
 
 .ai-bot-neutral {
-  filter: drop-shadow(0 0 8px hsl(185, 100%, 50%)) drop-shadow(0 0 16px hsl(185, 100%, 50%, 0.4));
+  filter: drop-shadow(0 0 8px hsl(0, 100%, 40%)) drop-shadow(0 0 16px hsl(0, 100%, 40%, 0.4));
 }
 
 .ai-bot-alert {
-  filter: drop-shadow(0 0 8px hsl(45, 100%, 50%)) drop-shadow(0 0 16px hsl(45, 100%, 50%, 0.4));
+  filter: drop-shadow(0 0 8px hsl(0, 100% 45%)) drop-shadow(0 0 16px hsl(0, 100%, 45%, 0.4));
 }
 
 .ai-bot-critical {
@@ -205,15 +205,15 @@
   right: 0;
   width: 320px;
   max-height: 420px;
-  background: hsl(220, 25%, 6%, 0.98);
+  background: hsl(0, 0%, 3%, 0.98);
   backdrop-filter: blur(20px);
-  border: 1px solid hsl(160, 50%, 20%, 0.4);
+  border: 1px solid hsl(0, 50%, 15%, 0.4);
   border-radius: 14px;
   overflow: hidden;
   box-shadow:
     0 4px 30px hsl(0, 0%, 0%, 0.4),
-    0 0 30px hsl(160, 100%, 50%, 0.08),
-    inset 0 1px 0 hsl(160, 100%, 50%, 0.1);
+    0 0 30px hsl(0, 100%, 50%, 0.08),
+    inset 0 1px 0 hsl(0, 100%, 50%, 0.1);
   transform-origin: bottom right;
 }
 
@@ -255,8 +255,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  background: linear-gradient(135deg, hsl(160, 100%, 50%, 0.08), hsl(185, 100%, 50%, 0.04));
-  border-bottom: 1px solid hsl(160, 50%, 20%, 0.2);
+  background: linear-gradient(135deg, hsl(0, 100%, 50%, 0.08), hsl(0, 100%, 40%, 0.04));
+  border-bottom: 1px solid hsl(0, 50%, 15%, 0.2);
 }
 
 .chat-header-info {
@@ -273,20 +273,20 @@
 .chat-header-text h3 {
   font-size: 12px;
   font-weight: 600;
-  color: hsl(160, 100%, 95%);
+  color: hsl(0, 0%, 95%);
   margin: 0;
   letter-spacing: 0.3px;
 }
 
 .chat-header-text span {
   font-size: 10px;
-  color: hsl(160, 30%, 50%);
+  color: hsl(0, 0%, 50%);
 }
 
 .chat-close-btn {
   background: transparent;
   border: none;
-  color: hsl(160, 30%, 50%);
+  color: hsl(0, 0%, 50%);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
@@ -297,8 +297,8 @@
 }
 
 .chat-close-btn:hover {
-  background: hsl(160, 50%, 20%, 0.3);
-  color: hsl(160, 100%, 95%);
+  background: hsl(0, 50%, 15%, 0.3);
+  color: hsl(0, 0%, 95%);
 }
 
 /* Alert Banner */
@@ -320,9 +320,9 @@
 }
 
 .chat-alert-banner.success {
-  background: linear-gradient(90deg, hsl(160, 100%, 50%, 0.1), transparent);
-  border-color: hsl(160, 100%, 50%, 0.2);
-  color: hsl(160, 100%, 60%);
+  background: linear-gradient(90deg, hsl(0, 100%, 50%, 0.1), transparent);
+  border-color: hsl(0, 100%, 50%, 0.2);
+  color: hsl(0, 100%, 60%);
 }
 
 /* Chat Messages - Compact */
@@ -345,16 +345,16 @@
 
 .chat-message-bot {
   align-self: flex-start;
-  background: hsl(220, 20%, 12%);
-  color: hsl(160, 100%, 92%);
+  background: hsl(0, 0%, 8%);
+  color: hsl(0, 0%, 92%);
   border-bottom-left-radius: 4px;
-  border: 1px solid hsl(160, 50%, 20%, 0.2);
+  border: 1px solid hsl(0, 50%, 15%, 0.2);
 }
 
 .chat-message-user {
   align-self: flex-end;
-  background: linear-gradient(135deg, hsl(160, 100%, 45%), hsl(185, 100%, 45%));
-  color: hsl(220, 20%, 4%);
+  background: linear-gradient(135deg, hsl(0, 100%, 45%), hsl(0, 100%, 40%));
+  color: hsl(0, 0%, 0%);
   border-bottom-right-radius: 4px;
   font-weight: 500;
 }
@@ -370,17 +370,17 @@
 .suggestion-btn {
   padding: 4px 10px;
   font-size: 10px;
-  background: hsl(160, 100%, 50%, 0.1);
-  border: 1px solid hsl(160, 100%, 50%, 0.3);
+  background: hsl(0, 100%, 50%, 0.1);
+  border: 1px solid hsl(0, 100%, 50%, 0.3);
   border-radius: 12px;
-  color: hsl(160, 100%, 70%);
+  color: hsl(0, 100%, 70%);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .suggestion-btn:hover {
-  background: hsl(160, 100%, 50%, 0.2);
-  border-color: hsl(160, 100%, 50%, 0.5);
+  background: hsl(0, 100%, 50%, 0.2);
+  border-color: hsl(0, 100%, 50%, 0.5);
 }
 
 /* Chat Input - Compact */
@@ -389,48 +389,48 @@
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid hsl(160, 50%, 20%, 0.2);
-  background: hsl(220, 20%, 5%);
+  border-top: 1px solid hsl(0, 50%, 15%, 0.2);
+  background: hsl(0, 0%, 3%);
 }
 
 .chat-input {
   flex: 1;
-  background: hsl(220, 20%, 10%);
-  border: 1px solid hsl(160, 50%, 20%, 0.25);
+  background: hsl(0, 0%, 8%);
+  border: 1px solid hsl(0, 50%, 15%, 0.25);
   border-radius: 20px;
   padding: 8px 14px;
   font-size: 12px;
-  color: hsl(160, 100%, 95%);
+  color: hsl(0, 0%, 95%);
   outline: none;
   transition: border-color 0.2s;
 }
 
 .chat-input::placeholder {
-  color: hsl(160, 20%, 35%);
+  color: hsl(0, 0%, 35%);
 }
 
 .chat-input:focus {
-  border-color: hsl(160, 100%, 50%, 0.4);
+  border-color: hsl(0, 100%, 50%, 0.4);
 }
 
 .chat-send-btn {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, hsl(160, 100%, 50%), hsl(185, 100%, 50%));
+  background: linear-gradient(135deg, hsl(0, 100%, 50%), hsl(0, 100%, 40%));
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: hsl(220, 20%, 4%);
+  color: hsl(0, 0%, 0%);
   transition: transform 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
 }
 
 .chat-send-btn:hover {
   transform: scale(1.08);
-  box-shadow: 0 0 15px hsl(160, 100%, 50%, 0.4);
+  box-shadow: 0 0 15px hsl(0, 100%, 50%, 0.4);
 }
 
 .chat-send-btn:disabled {
@@ -444,18 +444,18 @@
   display: flex;
   gap: 6px;
   padding: 8px 12px;
-  border-top: 1px solid hsl(160, 50%, 20%, 0.15);
-  background: hsl(220, 20%, 4%);
+  border-top: 1px solid hsl(0, 50%, 15%, 0.15);
+  background: hsl(0, 0%, 2%);
   overflow-x: auto;
 }
 
 .quick-action-btn {
   padding: 5px 10px;
   font-size: 10px;
-  background: hsl(220, 20%, 10%);
-  border: 1px solid hsl(160, 50%, 20%, 0.25);
+  background: hsl(0, 0%, 8%);
+  border: 1px solid hsl(0, 50%, 15%, 0.25);
   border-radius: 14px;
-  color: hsl(160, 100%, 85%);
+  color: hsl(0, 0%, 85%);
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
@@ -465,8 +465,8 @@
 }
 
 .quick-action-btn:hover {
-  background: hsl(160, 100%, 50%, 0.1);
-  border-color: hsl(160, 100%, 50%, 0.4);
+  background: hsl(0, 100%, 50%, 0.1);
+  border-color: hsl(0, 100%, 50%, 0.4);
 }
 
 /* Security Badge */
@@ -482,22 +482,22 @@
   justify-content: center;
   font-size: 9px;
   font-weight: bold;
-  border: 2px solid hsl(220, 25%, 6%);
+  border: 2px solid hsl(0, 0%, 3%);
 }
 
 .security-badge-happy {
-  background: hsl(160, 100%, 50%);
-  color: hsl(220, 20%, 4%);
+  background: hsl(0, 100%, 50%);
+  color: hsl(0, 0%, 0%);
 }
 
 .security-badge-neutral {
-  background: hsl(185, 100%, 50%);
-  color: hsl(220, 20%, 4%);
+  background: hsl(0, 100%, 40%);
+  color: hsl(0, 0%, 0%);
 }
 
 .security-badge-alert {
-  background: hsl(45, 100%, 50%);
-  color: hsl(220, 20%, 4%);
+  background: hsl(0, 100%, 45%);
+  color: hsl(0, 0%, 0%);
 }
 
 .security-badge-critical {
@@ -515,7 +515,7 @@
 }
 
 .chat-messages::-webkit-scrollbar-thumb {
-  background: hsl(160, 100%, 50%, 0.25);
+  background: hsl(0, 100%, 50%, 0.25);
   border-radius: 2px;
 }
 
@@ -528,7 +528,7 @@
   height: 12px;
   background: hsl(0, 85%, 60%);
   border-radius: 50%;
-  border: 2px solid hsl(220, 25%, 6%);
+  border: 2px solid hsl(0, 0%, 3%);
   animation: notification-pulse 2s ease-in-out infinite;
 }
 

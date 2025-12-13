@@ -138,7 +138,7 @@ export const Header = () => {
   const getSeverityColor = (severity: string) => {
     switch (severity) {
       case 'critical': return 'text-destructive bg-destructive/10';
-      case 'high': return 'text-orange-500 bg-orange-500/10';
+      case 'high': return 'text-red-500 bg-red-500/10';
       case 'medium': return 'text-warning bg-warning/10';
       default: return 'text-muted-foreground bg-muted/30';
     }

@@ -121,7 +121,7 @@ const IntruderFeed = () => {
   const getSeverityStyles = (severity: Alert["severity"]) => {
     const styles = {
       critical: "bg-destructive/20 text-destructive border-destructive/50",
-      high: "bg-orange-500/20 text-orange-500 border-orange-500/50",
+      high: "bg-red-500/20 text-red-500 border-red-500/50",
       medium: "bg-warning/20 text-warning border-warning/50",
       low: "bg-secondary/20 text-secondary border-secondary/50",
       info: "bg-muted text-muted-foreground border-border",
@@ -249,7 +249,7 @@ const IntruderFeed = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { label: "Critical", count: severityCounts.critical, color: "text-destructive bg-destructive/10 border-destructive/30" },
-          { label: "High", count: severityCounts.high, color: "text-orange-500 bg-orange-500/10 border-orange-500/30" },
+          { label: "High", count: severityCounts.high, color: "text-red-500 bg-red-500/10 border-red-500/30" },
           { label: "Medium", count: severityCounts.medium, color: "text-warning bg-warning/10 border-warning/30" },
           { label: "Low", count: severityCounts.low, color: "text-secondary bg-secondary/10 border-secondary/30" },
         ].map((stat, i) => (
