@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Search, Filter, ArrowUpDown, ChevronDown, Wifi, Monitor, Cpu, Router } from "lucide-react";
 import { useDevices } from "@/lib/hooks";
 import { useSocket } from "@/lib/socket";
+import { DeviceCategoryBadge } from "@/components/ui/DeviceCategoryBadge";
 
 interface Device {
   id: string;
@@ -18,6 +19,10 @@ interface Device {
   risk_score: number;
   last_seen: string;
   status: "active" | "inactive" | "quarantined" | "online" | "offline";
+  device_category?: "IoT" | "Normal" | "Unknown";
+  device_vendor?: string;
+  device_role?: "Main" | "Secondary" | "Unknown";
+  iot_device_type?: string;
 }
 
 // Define which device types are considered IoT
@@ -82,8 +87,13 @@ const Inventory = () => {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Categorize device as IoT or Normal
+  // Categorize device as IoT or Normal - USE BACKEND CLASSIFICATION
   const categorizeDevice = (device: Device): 'iot' | 'normal' => {
+    // PRIORITY: Use backend classification if available
+    if (device.device_category === 'IoT') return 'iot';
+    if (device.device_category === 'Normal') return 'normal';
+
+    // FALLBACK: Client-side classification for old data
     const type = device.type?.toLowerCase() || '';
     const vendor = device.vendor?.toLowerCase() || '';
     const name = device.name?.toLowerCase() || '';
@@ -337,17 +347,27 @@ const Inventory = () => {
                   </td>
                   <td className="px-4 py-3 font-mono text-sm text-secondary">{device.ip}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {device.vendor || device.manufacturer || 'Unknown'}
+                    <div className="flex items-center gap-2">
+                      <span>{device.vendor || device.manufacturer || 'Unknown'}</span>
+                      <DeviceCategoryBadge category={device.device_category} />
+                    </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn(
-                      "px-2 py-1 text-xs rounded-md",
-                      categorizeDevice(device) === 'iot'
-                        ? "bg-secondary/20 text-secondary"
-                        : "bg-muted text-muted-foreground"
-                    )}>
-                      {device.type || 'unknown'}
-                    </span>
+                    {device.device_category === 'IoT' && device.iot_device_type && device.iot_device_type !== 'Unknown' ? (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-purple-400">{device.iot_device_type}</span>
+                        <span className="text-xs text-muted-foreground">{device.type || 'unknown'}</span>
+                      </div>
+                    ) : (
+                      <span className={cn(
+                        "px-2 py-1 text-xs rounded-md",
+                        categorizeDevice(device) === 'iot'
+                          ? "bg-secondary/20 text-secondary"
+                          : "bg-muted text-muted-foreground"
+                      )}>
+                        {device.type || 'unknown'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
