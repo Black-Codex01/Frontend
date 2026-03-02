@@ -9,13 +9,8 @@ import { useSocket } from "@/lib/socket";
 import {
   Network,
   AlertTriangle,
-  Scan,
-  Brain,
-  ShieldOff,
-  Key,
   Shield,
   Wifi,
-  HardDrive,
   Activity,
 } from "lucide-react";
 
@@ -31,7 +26,6 @@ interface Stats {
 const Index = () => {
   const { devices, fetchDevices } = useDeviceStore();
   const { alerts, fetchAlerts } = useAlertStore();
-  const { fetchQuarantinedDevices } = useQuarantineStore();
   const socket = useSocket();
 
   const [networkTraffic, setNetworkTraffic] = useState<string>("0 GB");
@@ -44,13 +38,10 @@ const Index = () => {
     totalVulnerabilities: 0
   });
 
-  // WebSocket listener for real-time score updates
   useEffect(() => {
     if (!socket) return;
 
     const handleScanComplete = (data: any) => {
-      console.log('[Dashboard] Scan complete, refreshing score...', data);
-      // Fetch fresh security score after scan completes
       const token = localStorage.getItem('token');
       fetch('http://localhost:3001/api/security/score', {
         headers: { Authorization: `Bearer ${token}` }
@@ -68,7 +59,6 @@ const Index = () => {
     };
 
     const handleScoreUpdate = (data: any) => {
-      console.log('[Dashboard] Real-time score update:', data);
       if (data.score !== undefined) {
         setStats(prev => ({
           ...prev,
@@ -79,7 +69,6 @@ const Index = () => {
       }
     };
 
-    // Listen for scan completion and score updates
     socket.on('scan_complete', handleScanComplete);
     socket.on('security_score_updated', handleScoreUpdate);
     socket.on('scan', (msg: any) => {
@@ -97,15 +86,12 @@ const Index = () => {
   useEffect(() => {
     fetchDevices();
     fetchAlerts();
-    fetchQuarantinedDevices();
 
-    // Poll for real-time data (Traffic, Alerts, Stats)
     const pollRealtimeData = async () => {
       try {
         const token = localStorage.getItem('token');
         const headers = { Authorization: `Bearer ${token}` };
 
-        // 1. Fetch Traffic
         const trafficRes = await fetch('http://localhost:3001/api/network/bandwidth', { headers });
         const trafficData = await trafficRes.json();
         if (trafficData && trafficData.summary) {
@@ -119,13 +105,10 @@ const Index = () => {
           }
         }
 
-        // 2. Fetch Device Stats (includes security score)
         const statsRes = await fetch('http://localhost:3001/api/devices/stats/summary', { headers });
         if (statsRes.ok) {
           const statsData = await statsRes.json();
-          console.log('Stats data received:', statsData);
 
-          // If securityScore is not in the response, try fetching from security endpoint
           let securityScore = statsData.securityScore;
           let scoreStatus = statsData.scoreStatus || 'unknown';
           let scoreMessage = statsData.scoreMessage || '';
@@ -140,7 +123,6 @@ const Index = () => {
                 scoreMessage = securityData.message || '';
               }
             } catch (e) {
-              console.warn('Failed to fetch security score from security endpoint:', e);
               scoreStatus = 'no_scan_data';
               scoreMessage = 'No scan data available';
             }
@@ -154,31 +136,9 @@ const Index = () => {
             totalThreats: statsData.totalThreats ?? 0,
             totalVulnerabilities: statsData.totalVulnerabilities ?? 0
           });
-        } else {
-          console.error('Failed to fetch stats:', statsRes.status, statsRes.statusText);
-          const errorText = await statsRes.text();
-          console.error('Error response:', errorText);
-
-          // Try to fetch security score from alternative endpoint
-          try {
-            const securityRes = await fetch('http://localhost:3001/api/security/score', { headers });
-            if (securityRes.ok) {
-              const securityData = await securityRes.json();
-              setStats(prev => ({
-                ...prev,
-                securityScore: securityData.score ?? 0,
-                scoreStatus: securityData.status || 'no_scan_data',
-                scoreMessage: securityData.message || 'No scan data available'
-              }));
-            }
-          } catch (e) {
-            console.warn('Failed to fetch security score:', e);
-          }
         }
 
-        // 3. Fetch Alerts (for real-time updates)
         fetchAlerts();
-
       } catch (e) {
         console.error("Failed to fetch real-time data", e);
       }
@@ -190,19 +150,14 @@ const Index = () => {
   }, []);
 
   const activeDevices = devices.filter((d: any) => d.status === "online").length;
-  // Use stats from API, fallback to alert count from store
   const criticalAlerts = stats.criticalAlerts || alerts.filter((a: any) => a.severity === "critical" && !a.acknowledged).length;
-  // Use total threats from API, includes vulnerabilities
   const recentThreats = stats.totalThreats + stats.totalVulnerabilities;
-
 
   return (
     <Layout>
-      {/* Hero Section */}
       <section className="mb-12 animate-fade-in">
         <div className="glass-panel-glow p-8 relative overflow-hidden">
           <div className="scan-line" />
-
           <div className="flex flex-col lg:flex-row items-center gap-8">
             <div className="flex-1 text-center lg:text-left">
               <p className="text-xs uppercase tracking-[0.3em] text-primary mb-2">
@@ -214,11 +169,9 @@ const Index = () => {
                 <span className="neon-text text-primary">Command Center</span>
               </h1>
               <p className="text-muted-foreground max-w-md mx-auto lg:mx-0">
-                Real-time network monitoring, threat detection, and automated
-                security response for your digital infrastructure.
+                Real-time network monitoring and threat detection for your digital infrastructure.
               </p>
             </div>
-
             <div className="flex-shrink-0">
               <SecurityGauge score={stats.securityScore || 100} size={220} />
             </div>
@@ -226,7 +179,6 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Stats Grid */}
       <section className="mb-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="animate-fade-in" style={{ animationDelay: "100ms" }}>
@@ -275,7 +227,6 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Feature Cards Grid */}
       <section>
         <div className="flex items-center justify-between mb-6">
           <div>
@@ -283,7 +234,7 @@ const Index = () => {
               Security Modules
             </h2>
             <p className="text-sm text-muted-foreground">
-              Access all defense systems and monitoring tools
+              Access defense systems and monitoring tools
             </p>
           </div>
           <Activity className="w-6 h-6 text-primary animate-pulse-slow" />
@@ -299,62 +250,6 @@ const Index = () => {
               variant="primary"
             />
           </div>
-          <div className="animate-fade-in" style={{ animationDelay: "150ms" }}>
-            <FeatureCard
-              title="Device Inventory"
-              description="Complete database of hardware assets with risk assessment and vendor data"
-              icon={HardDrive}
-              href="/inventory"
-              variant="secondary"
-            />
-          </div>
-          <div className="animate-fade-in" style={{ animationDelay: "200ms" }}>
-            <FeatureCard
-              title="Intruder Alert Feed"
-              description="Real-time threat timeline with severity filtering and incident tracking"
-              icon={AlertTriangle}
-              href="/intruder-feed"
-              variant="danger"
-              badge={`${criticalAlerts} Critical`}
-            />
-          </div>
-          <div className="animate-fade-in" style={{ animationDelay: "250ms" }}>
-            <FeatureCard
-              title="Scan Engine"
-              description="Automated vulnerability detection with customizable scan profiles"
-              icon={Scan}
-              href="/scan-engine"
-              variant="primary"
-            />
-          </div>
-          <div className="animate-fade-in" style={{ animationDelay: "300ms" }}>
-            <FeatureCard
-              title="AI Security Analyst"
-              description="Machine learning powered threat analysis and recommendations"
-              icon={Brain}
-              href="/ai-report"
-              variant="accent"
-              badge="Beta"
-            />
-          </div>
-          <div className="animate-fade-in" style={{ animationDelay: "350ms" }}>
-            <FeatureCard
-              title="Quarantine Kill Switch"
-              description="Emergency network isolation with comprehensive audit logging"
-              icon={ShieldOff}
-              href="/quarantine"
-              variant="danger"
-            />
-          </div>
-          <div className="animate-fade-in" style={{ animationDelay: "400ms" }}>
-            <FeatureCard
-              title="Admin Login Center"
-              description="Centralized device administration portal with secure access"
-              icon={Key}
-              href="/admin-center"
-              variant="secondary"
-            />
-          </div>
         </div>
       </section>
     </Layout>
@@ -362,3 +257,4 @@ const Index = () => {
 };
 
 export default Index;
+

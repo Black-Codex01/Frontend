@@ -1,7 +1,7 @@
 import { Layout } from "@/components/layout/Layout";
 import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Server, Router, Monitor, Smartphone, Printer, Database, Shield, Loader2 } from "lucide-react";
+import { Server, Router, Monitor, Smartphone, Printer, Database, Shield } from "lucide-react";
 import { networkAPI } from "@/lib/api";
 import { useSocket } from "@/lib/socket";
 
@@ -27,19 +27,15 @@ const Topology = () => {
   const fetchTopology = async () => {
     try {
       const { data } = await networkAPI.getTopology();
-      // Backend returns: { nodes: { id, type, data: {...}, position: {x,y} }[], edges: {source, target}[] }
-
       const backendNodes = data.nodes || [];
       const backendEdges = data.edges || [];
 
-      // Map edges to adjacency
       const connectionsMap: Record<string, string[]> = {};
       backendEdges.forEach((edge: any) => {
         if (!connectionsMap[edge.source]) connectionsMap[edge.source] = [];
         connectionsMap[edge.source].push(edge.target);
       });
 
-      // Transform nodes
       const transformedNodes: NetworkNode[] = backendNodes.map((n: any) => ({
         id: n.id,
         name: n.data.label || n.id,
@@ -47,8 +43,6 @@ const Topology = () => {
         risk: (n.data.riskLevel || 'low').toLowerCase(),
         ip: n.data.ip || '0.0.0.0',
         status: (n.data.status || 'offline').toLowerCase(),
-        // Convert absolute positions (centered at 400,300) to percentage (0-100)
-        // Assuming 800x600 canvas. 
         x: (n.position.x / 800) * 100,
         y: (n.position.y / 600) * 100,
         connections: connectionsMap[n.id] || []
@@ -62,38 +56,21 @@ const Topology = () => {
     }
   };
 
-  // Initial load
   useEffect(() => {
     fetchTopology();
   }, []);
 
-  // Real-time updates via WebSocket
   useEffect(() => {
     if (!socket) return;
 
-    const handleScanComplete = () => {
-      console.log('Scan completed - refreshing topology...');
+    const handleRefresh = () => {
       fetchTopology();
     };
 
-    const handleDeviceUpdate = (data: any) => {
-      console.log('Device updated - refreshing topology...', data);
-      fetchTopology();
-    };
+    socket.on('scan_complete', handleRefresh);
+    socket.on('device_updated', handleRefresh);
+    socket.on('device_connected', handleRefresh);
 
-    const handleNewDevice = (data: any) => {
-      console.log('New device discovered - refreshing topology...', data);
-      fetchTopology();
-    };
-
-    // Listen for scan completion
-    socket.on('scan_complete', handleScanComplete);
-    
-    // Listen for device updates
-    socket.on('device_updated', handleDeviceUpdate);
-    socket.on('device_connected', handleNewDevice);
-    
-    // Listen for generic devices channel updates
     socket.on('devices', (data: any) => {
       if (data.event === 'new_device' || data.event === 'device_updated') {
         fetchTopology();
@@ -101,9 +78,9 @@ const Topology = () => {
     });
 
     return () => {
-      socket.off('scan_complete', handleScanComplete);
-      socket.off('device_updated', handleDeviceUpdate);
-      socket.off('device_connected', handleNewDevice);
+      socket.off('scan_complete', handleRefresh);
+      socket.off('device_updated', handleRefresh);
+      socket.off('device_connected', handleRefresh);
       socket.off('devices');
     };
   }, [socket]);
@@ -172,8 +149,7 @@ const Topology = () => {
         </p>
       </div>
 
-      {/* Filters */}
-      <div className="glass-panel p-4 mb-6 flex flex-wrap gap-2 animate-fade-in" style={{ animationDelay: "100ms" }}>
+      <div className="glass-panel p-4 mb-6 flex flex-wrap gap-2 animate-fade-in">
         {["all", "low", "medium", "high", "critical"].map((filter) => (
           <button
             key={filter}
@@ -191,11 +167,9 @@ const Topology = () => {
       </div>
 
       <div className="grid lg:grid-cols-4 gap-6">
-        {/* Topology Map */}
-        <div className="lg:col-span-3 glass-panel-glow p-6 animate-fade-in" style={{ animationDelay: "200ms" }}>
+        <div className="lg:col-span-3 glass-panel-glow p-6 animate-fade-in">
           <div className="relative w-full aspect-[16/10] bg-background/50 rounded-lg overflow-hidden">
             <svg className="absolute inset-0 w-full h-full">
-              {/* Connection Lines */}
               {connections.map((conn, i) => (
                 <line
                   key={i}
@@ -216,7 +190,6 @@ const Topology = () => {
               ))}
             </svg>
 
-            {/* Nodes */}
             {filteredNodes.map((node) => {
               const Icon = getNodeIcon(node.type);
               return (
@@ -242,7 +215,6 @@ const Topology = () => {
             })}
           </div>
 
-          {/* Legend */}
           <div className="mt-4 flex flex-wrap gap-4 text-xs">
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-success" />
@@ -263,8 +235,7 @@ const Topology = () => {
           </div>
         </div>
 
-        {/* Node Details */}
-        <div className="glass-panel p-6 animate-fade-in" style={{ animationDelay: "300ms" }}>
+        <div className="glass-panel p-6 animate-fade-in">
           <h3 className="text-lg font-display font-semibold text-foreground mb-4">
             Node Details
           </h3>
@@ -325,3 +296,4 @@ const Topology = () => {
 };
 
 export default Topology;
+

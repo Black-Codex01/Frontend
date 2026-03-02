@@ -1,8 +1,23 @@
 import { create } from 'zustand';
 import { deviceAPI, alertAPI, quarantineAPI, auditAPI } from './api';
 
-// Device Store
-export const useDeviceStore = create((set, get) => ({
+interface DeviceStore {
+  devices: any[];
+  selectedDevice: any | null;
+  stats: any | null;
+  filters: {
+    status: string | null;
+    type: string | null;
+    riskLevel: string | null;
+    search: string;
+  };
+  fetchDevices: () => Promise<void>;
+  fetchDeviceStats: () => Promise<void>;
+  selectDevice: (device: any) => void;
+  setFilters: (filters: any) => void;
+}
+
+export const useDeviceStore = create<DeviceStore>((set) => ({
   devices: [],
   selectedDevice: null,
   stats: null,
@@ -36,15 +51,21 @@ export const useDeviceStore = create((set, get) => ({
   setFilters: (filters) => set({ filters }),
 }));
 
-// Alert Store
-export const useAlertStore = create((set) => ({
+interface AlertStore {
+  alerts: any[];
+  unreadCount: number;
+  fetchAlerts: () => Promise<void>;
+  addAlert: (alert: any) => void;
+  acknowledgeAlert: (id: string) => Promise<void>;
+}
+
+export const useAlertStore = create<AlertStore>((set) => ({
   alerts: [],
   unreadCount: 0,
 
   fetchAlerts: async () => {
     try {
       const { data } = await alertAPI.getAll();
-      // API returns object with alerts array and pagination
       const alerts = data.alerts || [];
       const unreadCount = alerts.filter((a: any) => !a.acknowledged).length;
       set({ alerts: alerts, unreadCount });
@@ -74,8 +95,17 @@ export const useAlertStore = create((set) => ({
   },
 }));
 
-// Quarantine Store
-export const useQuarantineStore = create((set) => ({
+interface QuarantineStore {
+  quarantinedDevices: any[];
+  logs: any[];
+  stats: any | null;
+  fetchQuarantinedDevices: () => Promise<void>;
+  fetchLogs: () => Promise<void>;
+  quarantineDevice: (id: string, reason: string) => Promise<void>;
+  releaseDevice: (id: string) => Promise<void>;
+}
+
+export const useQuarantineStore = create<QuarantineStore>((set) => ({
   quarantinedDevices: [],
   logs: [],
   stats: null,
@@ -120,3 +150,4 @@ export const useQuarantineStore = create((set) => ({
     }
   },
 }));
+
